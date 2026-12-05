@@ -288,6 +288,57 @@ app.delete('/api/avatar', requireUser, (req, res) => {
   res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
+// 회원 탈퇴: 비밀번호를 한 번 더 확인하고, 이 사람의 모든 기록을 지웁니다.
+// - 메시지·글·댓글·좋아요·사진, 1:1 대화방(상대 메시지 포함)이 사라져요.
+// - 내가 만든 그룹은 남은 멤버 중 가장 먼저 들어온 사람에게 넘기고, 남은 사람이 없으면 지워요.
+const delQ = {
+  myGroups: db.prepare("SELECT id, type FROM channels WHERE created_by = ? AND type IN ('public', 'private')"),
+  firstOther: db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ? AND user_id != ? ORDER BY rowid LIMIT 1'),
+  setOwner: db.prepare('UPDATE channels SET created_by = ? WHERE id = ?'),
+  myDms: db.prepare("SELECT c.id FROM channels c JOIN channel_members m ON m.channel_id = c.id AND m.user_id = ? WHERE c.type = 'dm'"),
+  dmMembers: db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ?'),
+  delUser: db.prepare('DELETE FROM users WHERE id = ?'),
+};
+app.post('/api/account/delete', json, requireUser, (req, res) => {
+  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
+  const full = q.userByName.get(req.user.username);
+  const pw = typeof req.body?.password === 'string' ? req.body.password : '';
+  const hash = hashPassword(pw, full.salt);
+  if (!crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(full.pass_hash, 'hex')))
+    return res.status(401).json({ error: '비밀번호가 맞지 않아요.' });
+  const uid = full.id;
+  const touched = new Set(); // 1:1 목록을 새로 받아야 할 사람
+  const goneDms = [];
+  const images = db.prepare('SELECT image FROM posts WHERE user_id = ? AND image IS NOT NULL').all(uid).map(r => r.image);
+  db.exec('BEGIN');
+  try {
+    for (const g of delQ.myGroups.all(uid)) {
+      const next = g.type === 'private' ? delQ.firstOther.get(g.id, uid) : null;
+      if (next) delQ.setOwner.run(next.user_id, g.id); else q.delChannel.run(g.id);
+    }
+    for (const d of delQ.myDms.all(uid)) {
+      for (const m of delQ.dmMembers.all(d.id)) if (m.user_id !== uid) touched.add(m.user_id);
+      goneDms.push(d.id);
+      q.delChannel.run(d.id);
+    }
+    delQ.delUser.run(uid); // 세션·메시지·멤버·읽음·글·댓글·좋아요도 함께 지워져요
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  const okFile = f => f && /^[\w-]+\.jpg$/.test(f);
+  if (okFile(full.avatar)) fs.rm(path.join(AVATAR_DIR, full.avatar), () => {});
+  for (const f of images) if (okFile(f)) fs.rm(path.join(DATA_DIR, 'posts', f), () => {});
+  io.in('user:' + uid).disconnectSockets(true);
+  online.delete(uid);
+  setCookie(req, res, '', 0);
+  io.emit('users', q.allUsers.all());
+  io.emit('userGone', { userId: uid, dms: goneDms });
+  sendChannelsToAll();
+  for (const t of touched) sendDms(t);
+  sendAllDms();
+  broadcastOnline();
+  res.json({ ok: true });
+});
+
 // ---------- 실시간 (Socket.IO) ----------
 const server = http.createServer(app);
 const io = new Server(server, { maxHttpBufferSize: 16e3 });

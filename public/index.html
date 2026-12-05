@@ -140,6 +140,26 @@
       <button type="button" class="ghost" id="pf-cancel">닫기</button>
       <button type="submit" class="primary" id="pf-save" value="save">저장</button>
     </div>
+    <button type="button" class="linkbtn" id="pf-leave">회원 탈퇴</button>
+  </form>
+</dialog>
+
+<!-- 회원 탈퇴 -->
+<dialog id="leave" aria-labelledby="leave-h">
+  <form method="dialog" id="leave-form">
+    <h2 id="leave-h">회원 탈퇴</h2>
+    <ul class="leave-list">
+      <li>내가 보낸 메시지, 타임라인 글·사진·댓글·좋아요가 모두 지워져요.</li>
+      <li>나와의 1:1 대화방은 상대방 쪽에서도 사라져요.</li>
+      <li>내가 만든 그룹 채팅은 남은 멤버에게 넘어가요.</li>
+      <li>지운 뒤에는 되돌릴 수 없어요.</li>
+    </ul>
+    <label class="pf-field">비밀번호 확인<input id="leave-pw" type="password" autocomplete="current-password" placeholder="지금 비밀번호"></label>
+    <p class="err" id="leave-err" role="alert"></p>
+    <div class="pf-actions">
+      <button type="button" class="ghost" id="leave-cancel">취소</button>
+      <button type="submit" class="primary danger" id="leave-ok">탈퇴하기</button>
+    </div>
   </form>
 </dialog>
 

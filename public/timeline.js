@@ -233,5 +233,7 @@ $('tl-scroll').addEventListener('scroll', () => {
   if (s.scrollHeight - s.scrollTop - s.clientHeight < 400) load();
 });
 
-window.Timeline = { show, onFeed, refreshNames };
+// 누군가 탈퇴하면 글·댓글·좋아요가 바뀌니 처음부터 다시 불러와요.
+const reload = goneId => show(who === goneId ? null : who);
+window.Timeline = { show, onFeed, refreshNames, reload };
 }

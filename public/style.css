@@ -263,3 +263,12 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 .p-cform .primary.small{padding:0 14px}
 .hbtn.danger{color:#e5484d}
 .hbtn.danger:hover{background:#fde8e8}
+
+/* 회원 탈퇴 */
+.linkbtn{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:6px;margin-top:2px;cursor:pointer}
+.linkbtn:hover{color:#e5484d}
+.leave-list{margin:0;padding-left:18px;font-size:13px;color:var(--ink);display:grid;gap:4px;line-height:1.5}
+#leave-form{display:grid;gap:14px;padding:22px}
+#leave-form h2{margin:0;font-size:18px}
+.primary.danger{background:#e5484d}
+.primary.danger:hover{background:#d13b40}

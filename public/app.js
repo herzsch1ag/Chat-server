@@ -169,6 +169,18 @@ function startChat(user) {
       if (home) join(home.id);
     }
   });
+  // 누군가 탈퇴: 그 사람 메시지를 화면에서 빼고, 보고 있던 1:1 대화가 사라졌으면 전체 채팅방으로
+  socket.on('userGone', g => {
+    for (const id of g.dms || []) delete unread[id];
+    if (cur && (g.dms || []).includes(cur)) {
+      banner(`상대가 탈퇴해서 1:1 대화가 사라졌어요.`);
+      const home = channels.find(c => !c.created_by) || channels[0];
+      if (home) join(home.id, { stay: view === 'tl' });
+    } else if (cur) {
+      msgs = msgs.filter(m => m.user_id !== g.userId); reads.delete(g.userId); renderLog();
+    }
+    if (view === 'tl') window.Timeline?.reload(g.userId);
+  });
   socket.on('unread', map => { unread = map; if (cur) unread[cur] = 0; renderSide(); });
   socket.on('online', list => { online = list; renderSide(); renderHeader(); });
   socket.on('ping', p => {
@@ -572,6 +584,29 @@ $('profile-form').addEventListener('submit', async e => {
     }
     dlg.close();
   } catch (err) { $('pf-err').textContent = err.message; }
+});
+
+// 회원 탈퇴
+const leaveDlg = $('leave');
+$('pf-leave').onclick = () => {
+  dlg.close();
+  $('leave-pw').value = ''; $('leave-err').textContent = '';
+  leaveDlg.showModal(); $('leave-pw').focus();
+};
+$('leave-cancel').onclick = () => leaveDlg.close();
+leaveDlg.addEventListener('click', e => { if (e.target === leaveDlg) leaveDlg.close(); });
+$('leave-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = $('leave-pw').value;
+  if (!password) return ($('leave-err').textContent = '비밀번호를 입력해 주세요.');
+  $('leave-ok').disabled = true;
+  try {
+    await api('/api/account/delete', 'POST', { password });
+    leaveDlg.close();
+    await $('logout').onclick();
+    $('autherr').textContent = '탈퇴가 끝났어요. 그동안 고마웠어요!';
+  } catch (err) { $('leave-err').textContent = err.message; }
+  finally { $('leave-ok').disabled = false; }
 });
 
 // timeline.js가 쓰는 공통 기능
