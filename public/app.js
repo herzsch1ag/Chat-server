@@ -1,3 +1,4 @@
+// 대화 화면 + 공통 기능(로그인, 프로필, 친구 고르기). 타임라인은 timeline.js
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -6,11 +7,10 @@ const colorOf = id => COLORS[Math.abs(Number(id) * 7919) % COLORS.length];
 const fmtTime = ts => new Date(ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 const fmtDay = ts => new Date(ts).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
 const dayKey = ts => new Date(ts).toDateString();
-const LOCK = '<svg class="lock" width="12" height="12" viewBox="0 0 12 12" aria-label="비밀"><rect x="2" y="5" width="8" height="6" rx="1.5" fill="currentColor"/><path d="M4 5V3.6a2 2 0 0 1 4 0V5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 
 let me = null, socket = null;
-let users = {};          // id -> { id, nickname, avatar }
-let channels = [];       // 공개 + 비밀 채널 (비밀 채널은 members 포함)
+let users = {};          // id -> { id, nickname, avatar, bio }
+let channels = [];       // 전체 채팅방 + 그룹 채팅 (그룹은 members 포함)
 let dms = [];            // 내 1:1 대화 [{ id, other, last_text }]
 let allDms = [];         // 관리자용: 모든 1:1 대화 [{ id, a, b, last_text }]
 let stickers = [];       // [{ id, label }]
@@ -18,6 +18,7 @@ let cur = null, msgs = [], online = [], fresh = new Set(), readonly = false;
 let reads = new Map();   // 지금 대화방: userId -> 마지막으로 읽은 메시지 id
 let unread = {};         // channelId -> 안 읽은 수
 let myRead = {};         // channelId -> 내가 서버에 알린 마지막 읽음
+let view = 'chat';       // 'chat' | 'tl'
 const typers = new Map();
 
 fetch('/stickers/stickers.json').then(r => r.json()).then(l => { stickers = l; renderStickers(); }).catch(() => {});
@@ -39,6 +40,38 @@ function curRoom() {
   const a = allDms.find(d => d.id === cur);
   return a ? { type: 'admin-dm', ...a } : null;
 }
+const roomName = r => !r ? '' : r.type === 'dm' ? nick(r.other) : r.type === 'admin-dm' ? `${nick(r.a)} ↔ ${nick(r.b)}` : r.name;
+
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || '문제가 생겼어요. 다시 시도해 주세요.');
+  return data;
+}
+
+// 사진을 JPEG로 줄입니다. square=true면 가운데 정사각형으로 자르기
+function toJpeg(file, { max = 256, square = false, quality = 0.86 } = {}) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      let sx = 0, sy = 0, sw = w, sh = h, cw, ch;
+      if (square) { const s = Math.min(w, h); sx = (w - s) / 2; sy = (h - s) / 2; sw = sh = s; cw = ch = max; }
+      else { const k = Math.min(1, max / Math.max(w, h)); cw = Math.round(w * k); ch = Math.round(h * k); }
+      const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch);
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL('image/jpeg', quality);
+      if (out.length > 1.8e6) out = c.toDataURL('image/jpeg', 0.7);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 파일은 사진으로 열 수 없어요.')); };
+    img.src = url;
+  });
+}
 
 // ---------- 로그인 / 회원가입 ----------
 let mode = 'login';
@@ -54,13 +87,6 @@ function setMode(m) {
 }
 $('tab-login').onclick = () => setMode('login');
 $('tab-signup').onclick = () => setMode('signup');
-
-async function api(url, method, body) {
-  const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || '문제가 생겼어요. 다시 시도해 주세요.');
-  return data;
-}
 
 $('authform').addEventListener('submit', async e => {
   e.preventDefault();
@@ -83,8 +109,28 @@ $('authform').addEventListener('submit', async e => {
 $('logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   socket?.disconnect(); socket = null; me = null; cur = null; started = false; allDms = [];
+  setView('chat');
   $('app').hidden = true; $('auth').hidden = false; setMode('login'); $('username').focus();
 };
+
+// ---------- 화면 전환 (대화 / 타임라인) ----------
+function setView(v, userId) {
+  view = v;
+  $('chat-view').hidden = v !== 'chat'; $('tl-view').hidden = v !== 'tl';
+  $('go-chat').classList.toggle('on', v === 'chat'); $('go-tl').classList.toggle('on', v === 'tl');
+  $('app').classList.remove('open');
+  if (v === 'tl') {
+    $('tl-dot').hidden = true;
+    history.replaceState(null, '', '#timeline');
+    window.Timeline?.show(userId ?? null);
+  } else {
+    if (cur) history.replaceState(null, '', '#' + cur);
+    updateTitle();
+  }
+}
+$('go-chat').onclick = () => setView('chat');
+$('go-tl').onclick = () => setView('tl');
+function updateTitle() { if (view === 'chat') document.title = roomName(curRoom()) || '채팅'; }
 
 // ---------- 채팅 ----------
 const banner = t => { $('banner').textContent = t || ''; };
@@ -105,10 +151,11 @@ function startChat(user) {
     users = Object.fromEntries(list.map(u => [u.id, u]));
     if (users[me.id]) me = { ...me, ...users[me.id] };
     renderMe(); renderSide(); renderHeader(); renderLog();
+    window.Timeline?.refreshNames();
   });
   socket.on('channels', list => {
     channels = list;
-    // 비밀 채널에서 나갔거나 내보내졌으면 기본 채널로
+    // 그룹에서 나갔으면 전체 채팅방으로
     if (cur && started && !known(cur)) join(channels[0]?.id);
     pickStart(); renderSide(); renderHeader();
   });
@@ -118,7 +165,7 @@ function startChat(user) {
   socket.on('online', list => { online = list; renderSide(); renderHeader(); });
   socket.on('ping', p => {
     if (p.userId === me.id) return;
-    if (p.channelId === cur && !document.hidden) return;
+    if (p.channelId === cur && view === 'chat' && !document.hidden) return;
     unread[p.channelId] = (unread[p.channelId] || 0) + 1;
     renderSide();
   });
@@ -138,7 +185,12 @@ function startChat(user) {
     if (t.channelId !== cur) return;
     typers.set(t.userId, Date.now() + 4000); renderTyping();
   });
-  $('msg').focus();
+  socket.on('feed', p => {
+    if (view === 'tl') window.Timeline?.onFeed(p);
+    else if (p.kind === 'new' && p.userId !== me.id) $('tl-dot').hidden = false;
+  });
+  if (location.hash === '#timeline') setView('tl');
+  else $('msg').focus();
 }
 
 let started = false;
@@ -146,17 +198,18 @@ function pickStart() {
   if (started || !channels.length) return;
   started = true;
   const want = Number(location.hash.slice(1));
-  join(known(want) ? want : channels[0].id);
+  join(known(want) ? want : channels[0].id, { stay: view === 'tl' });
 }
 
-function join(id) {
+function join(id, { stay = false } = {}) {
   if (!id || !socket) return;
   cur = id; msgs = []; fresh.clear(); typers.clear(); reads = new Map();
   unread[id] = 0;
   closeStickers();
+  if (!stay && view !== 'chat') setView('chat');
   renderSide(); renderHeader(); renderTyping();
   $('log').innerHTML = '<p class="empty">불러오는 중…</p>';
-  history.replaceState(null, '', '#' + id);
+  if (view === 'chat') history.replaceState(null, '', '#' + id);
   $('app').classList.remove('open');
   socket.emit('join', id, res => {
     if (res?.error) return banner(res.error);
@@ -178,21 +231,20 @@ function setReadonly(on) {
 
 // 지금 보고 있는 대화방을 읽음으로 표시
 function markRead() {
-  if (!socket || !cur || readonly || document.hidden || !msgs.length) return;
+  if (!socket || !cur || readonly || view !== 'chat' || document.hidden || !msgs.length) return;
   const last = msgs.at(-1).id;
   if ((myRead[cur] || 0) >= last) return;
   myRead[cur] = last;
   socket.emit('read', { channelId: cur, lastId: last });
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden || view !== 'chat') return;
   markRead();
   if (cur) { unread[cur] = 0; renderSide(); }
 });
 window.addEventListener('focus', markRead);
 
 function openDM(userId) {
-  if (userId === me.id) return openProfile();
   socket.emit('openDM', userId, r => { if (r?.error) return banner(r.error); setTimeout(() => join(r.id), 30); });
 }
 
@@ -203,15 +255,16 @@ function renderMe() {
   if (!me) return;
   $('my-av').innerHTML = avatar(me.id);
   $('my-nick').textContent = me.nickname + (me.isAdmin ? ' · 관리자' : '');
-  $('my-id').textContent = '@' + me.username;
+  $('my-id').textContent = me.bio || '@' + me.username;
 }
 
 function renderSide() {
   if (!me) return;
   $('chs').innerHTML = channels.map(c => {
-    const priv = c.type === 'private', mine = !priv || c.members?.includes(me.id);
-    return `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="chav${priv ? ' priv' : ''}" style="background:${priv ? '#3b4252' : colorOf(c.id + 3)}">${esc(c.name.slice(0, 1))}</span>` +
-      `<span class="chn">${esc(c.name)} ${priv ? LOCK : ''}${priv && !mine ? '<small class="tag">열람</small>' : ''}</span>${badge(c.id)}</button></li>`;
+    const grp = c.type === 'private', mine = !grp || c.members?.includes(me.id);
+    const sub = grp ? `${c.members?.length || 0}명${mine ? '' : ' · 관리자 열람'}` : '모두 함께';
+    return `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="chav" style="background:${grp ? colorOf(c.id + 5) : '#06c755'}">${esc(c.name.slice(0, 1))}</span>` +
+      `<span class="chn2"><span class="chn">${esc(c.name)}</span><small>${esc(sub)}</small></span>${badge(c.id)}</button></li>`;
   }).join('');
   $('dms').innerHTML = dms.map(d =>
     `<li><button data-ch="${d.id}" class="${d.id === cur ? 'on' : ''}"><span class="pwrap">${avatar(d.other, 'chav round')}${isOnline(d.other) ? '<i class="on-dot"></i>' : ''}</span>` +
@@ -228,11 +281,10 @@ function renderSide() {
   $('ppl-h').textContent = `친구 · 접속 ${online.length}명`;
   $('ppl').innerHTML = people.map(u => {
     const where = online.find(o => o.id === u.id);
-    const ch = channels.find(c => c.id === where?.channel);
-    const sub = u.id === me.id ? '나 · 눌러서 프로필 편집' : where ? (ch ? `#${ch.name}에 있어요` : '접속 중') : '';
-    return `<li><button data-user="${u.id}" title="${u.id === me.id ? '내 프로필' : esc(u.nickname) + ' 님과 1:1 대화'}">` +
+    const sub = u.bio || (u.id === me.id ? '나' : where ? '접속 중' : '');
+    return `<li><button data-user="${u.id}" title="${esc(u.nickname)} 프로필">` +
       `<span class="pwrap">${avatar(u.id, 'pav')}${where ? '<i class="on-dot"></i>' : ''}</span>` +
-      `<span class="pn">${esc(u.nickname)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button></li>`;
+      `<span class="pn">${esc(u.nickname)}${u.id === me.id ? ' (나)' : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button></li>`;
   }).join('');
 }
 
@@ -240,26 +292,22 @@ function renderHeader() {
   const r = curRoom();
   if (!r) return;
   let acts = '';
+  $('head-av').innerHTML = '';
+  $('title').textContent = roomName(r);
   if (r.type === 'dm') {
     $('head-av').innerHTML = avatar(r.other, 'hav');
-    $('title').textContent = nick(r.other);
     $('sub').textContent = isOnline(r.other) ? '접속 중 · 1:1 대화' : '1:1 대화';
   } else if (r.type === 'admin-dm') {
-    $('head-av').innerHTML = '';
-    $('title').textContent = `${nick(r.a)} ↔ ${nick(r.b)}`;
     $('sub').textContent = '관리자 열람 · 읽기 전용';
   } else if (r.type === 'private') {
-    $('head-av').innerHTML = '';
-    $('title').innerHTML = `${esc(r.name)} ${LOCK}`;
     const member = r.members?.includes(me.id);
-    $('sub').textContent = `비밀 채널 · ${r.members?.length || 0}명` + (member ? '' : ' · 관리자 열람');
+    $('sub').textContent = `그룹 채팅 · ${r.members?.length || 0}명` + (member ? '' : ' · 관리자 열람');
     acts = `<button class="hbtn" id="h-invite">초대</button>` + (member ? `<button class="hbtn" id="h-leave">나가기</button>` : '');
   } else {
-    $('head-av').innerHTML = '';
-    $('title').textContent = '# ' + r.name;
-    $('sub').textContent = !r.created_by ? '모두가 함께 쓰는 기본 채널' : `${nick(r.created_by)} 님이 만든 채널`;
+    $('sub').textContent = '모두가 함께 있는 전체 채팅방';
   }
   $('hact').innerHTML = acts;
+  updateTitle();
 }
 
 // 내 메시지를 읽은 사람 수 (나 빼고)
@@ -297,7 +345,7 @@ function renderLog(jump) {
     const canDel = mine || me.isAdmin;
     const body = m.kind === 'sticker' ? stickerImg(m.text) : `<div class="b">${esc(m.text)}</div>`;
     html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${m.kind === 'sticker' ? ' sticker' : ''}${fresh.has(m.id) ? ' new' : ''}">` +
-      (mine ? '' : `<button class="avbtn${cont ? ' gap' : ''}" data-user="${m.user_id}" tabindex="${cont ? -1 : 0}" aria-label="${esc(nick(m.user_id))} 님과 1:1 대화">${avatar(m.user_id)}</button>`) +
+      (mine ? '' : `<button class="avbtn${cont ? ' gap' : ''}" data-user="${m.user_id}" tabindex="${cont ? -1 : 0}" aria-label="${esc(nick(m.user_id))} 프로필">${avatar(m.user_id)}</button>`) +
       `<div class="col">${!mine && !cont ? `<div class="who">${esc(nick(m.user_id))}</div>` : ''}` +
       `<div class="line">${body}<span class="meta">` +
       (rc ? `<span class="rd">${isDM ? '읽음' : '읽음 ' + rc}</span>` : '') +
@@ -342,61 +390,106 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stk-pa
 
 // ---------- 클릭 ----------
 $('app').addEventListener('click', e => {
+  if (e.target.closest('.menu')) return $('app').classList.toggle('open');
   if (e.target.closest('#h-invite')) return openInvite();
-  if (e.target.closest('#h-leave')) return leaveChannel();
+  if (e.target.closest('#h-leave')) return leaveGroup();
+  if (e.target.closest('#new-group')) return openNewGroup();
   const del = e.target.closest('[data-del]');
   if (del) return socket.emit('delete', Number(del.dataset.del), r => r?.error && banner(r.error));
   const ch = e.target.closest('[data-ch]');
   if (ch) return join(Number(ch.dataset.ch));
   const u = e.target.closest('[data-user]');
-  if (u) return openDM(Number(u.dataset.user));
+  if (u) return openCard(Number(u.dataset.user));
   if (e.target.closest('#log')) { $('app').classList.remove('open'); closeStickers(); }
 });
-$('menu').onclick = () => $('app').classList.toggle('open');
 window.addEventListener('hashchange', () => {
+  if (location.hash === '#timeline') { if (view !== 'tl') setView('tl'); return; }
   const id = Number(location.hash.slice(1));
-  if (id && id !== cur && known(id)) join(id);
+  if (id && (id !== cur || view !== 'chat') && known(id)) join(id);
 });
 
-$('newch').addEventListener('submit', e => {
-  e.preventDefault();
-  const name = $('chname').value.trim();
-  if (!name || !socket) return;
-  socket.emit('createChannel', { name, private: $('chprivate').checked }, r => {
-    if (r?.error) return banner(r.error);
-    $('chname').value = ''; $('chprivate').checked = false;
-    setTimeout(() => join(r.id), 50);
-  });
-});
-
-function leaveChannel() {
+function leaveGroup() {
   const r = curRoom();
   if (!r || r.type !== 'private') return;
-  if (!window.confirm(`'${r.name}' 비밀 채널에서 나갈까요? 다시 들어오려면 초대를 받아야 해요.`)) return;
+  if (!window.confirm(`'${r.name}' 그룹 채팅에서 나갈까요? 다시 들어오려면 초대를 받아야 해요.`)) return;
   socket.emit('leave', r.id, res => { if (res?.error) banner(res.error); else join(channels.find(c => c.type === 'public')?.id); });
 }
 
-// ---------- 비밀 채널 초대 ----------
-const inv = $('invite');
+// ---------- 친구 고르기 창 (그룹 만들기 · 초대 · 일부 공개) ----------
+const pk = $('picker');
+let pickerSubmit = null;
+function openPicker({ title, okLabel, people, selected = [], nameField = false, onSubmit }) {
+  $('picker-h').textContent = title; $('picker-ok').textContent = okLabel;
+  $('picker-name-wrap').hidden = !nameField; $('picker-name').value = '';
+  $('picker-list').innerHTML = people.length ? people.map(u =>
+    `<li><label><input type="checkbox" value="${u.id}"${selected.includes(u.id) ? ' checked' : ''}>${avatar(u.id, 'pav')}<span>${esc(u.nickname)}</span></label></li>`).join('')
+    : '<li class="hint">고를 수 있는 친구가 없어요.</li>';
+  $('picker-err').textContent = '';
+  pickerSubmit = onSubmit;
+  pk.showModal();
+  if (nameField) $('picker-name').focus();
+}
+const othersSorted = (exclude = []) => Object.values(users).filter(u => u.id !== me.id && !exclude.includes(u.id))
+  .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
+$('picker-cancel').onclick = () => pk.close();
+pk.addEventListener('click', e => { if (e.target === pk) pk.close(); });
+$('picker-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const ids = [...$('picker-list').querySelectorAll('input:checked')].map(i => Number(i.value));
+  try { await pickerSubmit(ids, $('picker-name').value.trim()); pk.close(); }
+  catch (err) { $('picker-err').textContent = err.message; }
+});
+const emitP = (ev, data) => new Promise((res, rej) => socket.emit(ev, data, r => (r?.error ? rej(new Error(r.error)) : res(r))));
+
+function openNewGroup() {
+  openPicker({
+    title: '그룹 채팅 만들기', okLabel: '만들기', nameField: true, people: othersSorted(),
+    onSubmit: async (members, name) => {
+      if (!name) throw new Error('그룹 이름을 입력해 주세요.');
+      if (!members.length) throw new Error('함께할 친구를 한 명 이상 골라 주세요.');
+      const r = await emitP('createGroup', { name, members });
+      setTimeout(() => join(r.id), 50);
+    },
+  });
+}
 function openInvite() {
   const r = curRoom();
   if (!r || r.type !== 'private') return;
-  const others = Object.values(users).filter(u => !r.members?.includes(u.id)).sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
-  $('invite-h').textContent = `'${r.name}'에 친구 초대`;
-  $('invite-list').innerHTML = others.length ? others.map(u =>
-    `<li><label><input type="checkbox" value="${u.id}">${avatar(u.id, 'pav')}<span>${esc(u.nickname)}</span></label></li>`).join('')
-    : '<li class="hint">초대할 수 있는 친구가 없어요. 모두 이미 들어와 있어요.</li>';
-  $('invite-err').textContent = '';
-  inv.showModal();
+  openPicker({
+    title: `'${r.name}'에 친구 초대`, okLabel: '초대하기', people: othersSorted(r.members || []),
+    onSubmit: async ids => {
+      if (!ids.length) throw new Error('초대할 친구를 골라 주세요.');
+      await emitP('invite', { channelId: r.id, userIds: ids });
+    },
+  });
 }
-$('invite-cancel').onclick = () => inv.close();
-inv.addEventListener('click', e => { if (e.target === inv) inv.close(); });
-$('invite-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const userIds = [...$('invite-list').querySelectorAll('input:checked')].map(i => Number(i.value));
-  if (!userIds.length) return ($('invite-err').textContent = '초대할 친구를 골라 주세요.');
-  socket.emit('invite', { channelId: cur, userIds }, r => { if (r?.error) $('invite-err').textContent = r.error; else inv.close(); });
+
+// ---------- 친구 프로필 카드 ----------
+const card = $('card');
+function openCard(id) {
+  const u = users[id];
+  if (!u) return;
+  const mine = id === me.id;
+  $('card-av').innerHTML = avatar(id, 'big');
+  $('card-name').textContent = u.nickname;
+  $('card-bio').textContent = u.bio || (isOnline(id) ? '접속 중' : '');
+  $('card-btns').innerHTML = mine
+    ? `<button class="primary" data-act="edit">프로필 편집</button><button class="ghost" data-act="tl">내 타임라인</button>`
+    : `<button class="primary" data-act="dm">1:1 대화</button><button class="ghost" data-act="tl">타임라인</button>`;
+  $('card-btns').dataset.user = id;
+  card.showModal();
+}
+$('card-btns').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const id = Number($('card-btns').dataset.user);
+  card.close();
+  if (b.dataset.act === 'dm') openDM(id);
+  if (b.dataset.act === 'tl') setView('tl', id);
+  if (b.dataset.act === 'edit') openProfile();
 });
+$('card-close').onclick = () => card.close();
+card.addEventListener('click', e => { if (e.target === card) card.close(); });
 
 // ---------- 메시지 입력 ----------
 const msgEl = $('msg');
@@ -418,42 +511,23 @@ $('form').addEventListener('submit', e => {
   });
 });
 
-// ---------- 프로필 ----------
+// ---------- 내 프로필 ----------
 const dlg = $('profile');
 function openProfile() {
   $('pf-av').innerHTML = avatar(me.id, 'big');
-  $('pf-nick').value = me.nickname; $('pf-err').textContent = '';
+  $('pf-nick').value = me.nickname; $('pf-bio').value = me.bio || ''; $('pf-err').textContent = '';
   $('pf-remove').hidden = !me.avatar;
   dlg.showModal();
 }
-$('profile-open').onclick = openProfile;
+$('profile-open').onclick = () => openCard(me.id);
 $('pf-cancel').onclick = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-
-// 고른 사진을 가운데 정사각형으로 잘라 256x256 JPEG로 줄입니다.
-function toSquareJpeg(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      const s = Math.min(img.naturalWidth, img.naturalHeight);
-      const c = document.createElement('canvas'); c.width = c.height = 256;
-      const g = c.getContext('2d');
-      g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
-      g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
-      URL.revokeObjectURL(url);
-      resolve(c.toDataURL('image/jpeg', 0.86));
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 파일은 사진으로 열 수 없어요.')); };
-    img.src = url;
-  });
-}
 $('pf-file').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   $('pf-err').textContent = '올리는 중…';
   try {
-    const image = await toSquareJpeg(f);
+    const image = await toJpeg(f, { max: 256, square: true });
     const d = await api('/api/avatar', 'POST', { image });
     me = { ...me, ...d.user }; users[me.id] = me;
     $('pf-av').innerHTML = avatar(me.id, 'big'); $('pf-remove').hidden = false; $('pf-err').textContent = '';
@@ -469,16 +543,22 @@ $('pf-remove').onclick = async () => {
 };
 $('profile-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const nickname = $('pf-nick').value.trim();
+  const nickname = $('pf-nick').value.trim(), bio = $('pf-bio').value.trim();
   if (!nickname) return ($('pf-err').textContent = '닉네임을 입력해 주세요.');
   try {
-    if (nickname !== me.nickname) {
-      const d = await api('/api/profile', 'PATCH', { nickname });
+    if (nickname !== me.nickname || bio !== (me.bio || '')) {
+      const d = await api('/api/profile', 'PATCH', { nickname, bio });
       me = { ...me, ...d.user }; users[me.id] = me; renderMe();
     }
     dlg.close();
   } catch (err) { $('pf-err').textContent = err.message; }
 });
+
+// timeline.js가 쓰는 공통 기능
+window.App = {
+  get me() { return me; }, get users() { return users; },
+  $, esc, avatar, nick, api, toJpeg, openPicker, othersSorted, openCard, openDM, openProfile, setView,
+};
 
 // 시작: 이미 로그인되어 있으면 바로 채팅으로
 fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {

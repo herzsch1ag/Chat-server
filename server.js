@@ -1,7 +1,8 @@
 // 실시간 채팅 서버
 // - 회원가입/로그인(아이디·비밀번호), 프로필 사진
-// - 공개 채널, 비밀 채널(초대한 사람만), 1:1 대화
+// - 전체 채팅방, 그룹 채팅(멤버만), 1:1 대화
 // - 실시간 메시지, 스티커, 읽음 표시, 안 읽은 메시지 수
+// - 타임라인(전체 공개/일부 공개/나만 보기, 사진, 좋아요, 댓글): timeline.js
 // - 관리자(ADMIN_USERNAMES): 모든 1:1 대화·비밀 채널 열람(읽기 전용), 메시지 삭제
 // 외부 데이터베이스 없이 Node.js 내장 SQLite(node:sqlite)에 저장합니다.
 const path = require('path');
@@ -70,6 +71,8 @@ CREATE TABLE IF NOT EXISTS reads (
 const hasCol = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
 if (!hasCol('users', 'avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
 if (!hasCol('channels', 'type')) db.exec("ALTER TABLE channels ADD COLUMN type TEXT NOT NULL DEFAULT 'public'");
+if (!hasCol('users', 'bio')) db.exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
+if (!hasCol('channels', 'title')) db.exec('ALTER TABLE channels ADD COLUMN title TEXT');
 if (!hasCol('messages', 'kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
 if (!db.prepare("SELECT 1 FROM channels WHERE type = 'public' LIMIT 1").get()) {
   db.prepare("INSERT INTO channels (name, created_by, created_at, type) VALUES (?, NULL, ?, 'public')").run('일반', Date.now());
@@ -78,8 +81,9 @@ if (!db.prepare("SELECT 1 FROM channels WHERE type = 'public' LIMIT 1").get()) {
 const LAST_TEXT = `(SELECT CASE kind WHEN 'sticker' THEN '(스티커)' ELSE text END FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1)`;
 const q = {
   userByName: db.prepare('SELECT * FROM users WHERE username = ?'),
-  userById: db.prepare('SELECT id, username, nickname, avatar FROM users WHERE id = ?'),
-  allUsers: db.prepare('SELECT id, nickname, avatar FROM users ORDER BY nickname'),
+  userById: db.prepare('SELECT id, username, nickname, avatar, bio FROM users WHERE id = ?'),
+  allUsers: db.prepare('SELECT id, nickname, avatar, bio FROM users ORDER BY nickname'),
+  setBio: db.prepare('UPDATE users SET bio = ? WHERE id = ?'),
   addUser: db.prepare('INSERT INTO users (username, nickname, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)'),
   setNick: db.prepare('UPDATE users SET nickname = ? WHERE id = ?'),
   setAvatar: db.prepare('UPDATE users SET avatar = ? WHERE id = ?'),
@@ -88,13 +92,13 @@ const q = {
   delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
   purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
   publicChannels: db.prepare("SELECT id FROM channels WHERE type = 'public'"),
-  visibleChannels: db.prepare(`SELECT id, name, type, created_by FROM channels
+  visibleChannels: db.prepare(`SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels
     WHERE type = 'public' OR (type = 'private' AND id IN (SELECT channel_id FROM channel_members WHERE user_id = ?))
     ORDER BY id`),
-  allGroupChannels: db.prepare("SELECT id, name, type, created_by FROM channels WHERE type IN ('public', 'private') ORDER BY id"),
+  allGroupChannels: db.prepare("SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels WHERE type IN ('public', 'private') ORDER BY id"),
   groupCount: db.prepare("SELECT COUNT(*) AS n FROM channels WHERE type IN ('public', 'private')"),
   channelById: db.prepare('SELECT id, name, type FROM channels WHERE id = ?'),
-  groupByName: db.prepare("SELECT id, type FROM channels WHERE name = ? AND type IN ('public', 'private')"),
+  addGroup: db.prepare("INSERT INTO channels (name, title, created_by, created_at, type) VALUES (?, ?, ?, ?, 'private')"),
   dmByName: db.prepare("SELECT id FROM channels WHERE name = ? AND type = 'dm'"),
   addChannel: db.prepare('INSERT INTO channels (name, created_by, created_at, type) VALUES (?, ?, ?, ?)'),
   isMember: db.prepare('SELECT 1 FROM channel_members WHERE channel_id = ? AND user_id = ?'),
@@ -255,6 +259,7 @@ app.patch('/api/profile', json, requireUser, (req, res) => {
   const nickname = cleanNick(req.body?.nickname);
   if (!nickname) return res.status(400).json({ error: '닉네임을 입력해 주세요.' });
   q.setNick.run(nickname, req.user.id);
+  if (typeof req.body?.bio === 'string') q.setBio.run(req.body.bio.replace(/\s+/g, ' ').trim().slice(0, 60), req.user.id);
   io.emit('users', q.allUsers.all());
   res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
@@ -399,28 +404,27 @@ io.on('connection', socket => {
       socket.to('ch:' + id).emit('typing', { userId: uid, channelId: id });
   });
 
-  // 채널 만들기: { name, private }
-  socket.on('createChannel', (payload, ack) => {
-    const isPrivate = !!payload?.private;
-    const n = String(payload?.name ?? '').replace(/[#:]/g, '').replace(/\s+/g, '-').trim().slice(0, 24);
-    if (!n) return cb(ack)({ error: '채널 이름을 입력해 주세요.' });
-    const ex = q.groupByName.get(n);
-    if (ex) {
-      if (access(user(), { ...ex, name: n }).read) return cb(ack)({ id: ex.id });
-      return cb(ack)({ error: '이미 있는 채널 이름이에요. 다른 이름을 써 주세요.' });
-    }
-    if (q.dmByName.get(n)) return cb(ack)({ error: '쓸 수 없는 이름이에요.' });
-    if (q.groupCount.get().n >= 100) return cb(ack)({ error: '채널은 100개까지 만들 수 있어요.' });
-    const id = Number(q.addChannel.run(n, uid, Date.now(), isPrivate ? 'private' : 'public').lastInsertRowid);
-    if (isPrivate) q.addMember.run(id, uid);
+  // 그룹 채팅 만들기: { name, members: [userId...] }
+  socket.on('createGroup', (payload, ack) => {
+    const title = String(payload?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!title) return cb(ack)({ error: '그룹 이름을 입력해 주세요.' });
+    const ids = [...new Set((Array.isArray(payload?.members) ? payload.members : []).map(Number))]
+      .filter(i => i !== uid && q.userById.get(i));
+    if (!ids.length) return cb(ack)({ error: '함께할 친구를 한 명 이상 골라 주세요.' });
+    if (q.groupCount.get().n >= 300) return cb(ack)({ error: '그룹 채팅을 더 만들 수 없어요.' });
+    const id = Number(q.addGroup.run('g:' + crypto.randomBytes(8).toString('hex'), title, uid, Date.now()).lastInsertRowid);
+    q.addMember.run(id, uid);
+    for (const i of ids) q.addMember.run(id, i);
+    const names = ids.map(i => q.userById.get(i).nickname).join(', ');
+    post({ id, type: 'private' }, uid, 'system', `${user().nickname} 님이 ${names} 님과 그룹 채팅을 만들었어요.`);
     sendChannelsToAll();
     cb(ack)({ id });
   });
 
-  // 비밀 채널에 사람 초대: { channelId, userIds: [] }
+  // 그룹 채팅에 사람 초대: { channelId, userIds: [] }
   socket.on('invite', (payload, ack) => {
     const ch = q.channelById.get(Number(payload?.channelId));
-    if (!ch || ch.type !== 'private' || !access(user(), ch).read) return cb(ack)({ error: '초대할 수 없는 채널이에요.' });
+    if (!ch || ch.type !== 'private' || !access(user(), ch).read) return cb(ack)({ error: '초대할 수 없는 그룹이에요.' });
     const ids = (Array.isArray(payload?.userIds) ? payload.userIds : []).map(Number).filter(i => q.userById.get(i));
     const added = ids.filter(i => !q.isMember.get(ch.id, i));
     if (!added.length) return cb(ack)({ error: '초대할 사람을 골라 주세요.' });
@@ -431,10 +435,10 @@ io.on('connection', socket => {
     cb(ack)({ ok: true });
   });
 
-  // 비밀 채널 나가기
+  // 그룹 채팅 나가기
   socket.on('leave', (channelId, ack) => {
     const ch = q.channelById.get(Number(channelId));
-    if (!ch || ch.type !== 'private' || !q.isMember.get(ch.id, uid)) return cb(ack)({ error: '나갈 수 없는 채널이에요.' });
+    if (!ch || ch.type !== 'private' || !q.isMember.get(ch.id, uid)) return cb(ack)({ error: '나갈 수 없는 그룹이에요.' });
     post(ch, uid, 'system', `${user().nickname} 님이 나갔어요.`);
     q.delMember.run(ch.id, uid);
     socket.leave('ch:' + ch.id);
@@ -465,6 +469,8 @@ io.on('connection', socket => {
     broadcastOnline();
   });
 });
+
+require('./timeline')({ app, io, db, json, requireUser, isAdmin, DATA_DIR });
 
 server.listen(PORT, () => {
   console.log(`채팅 서버 실행 중: http://localhost:${PORT}`);

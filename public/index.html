@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>우리 채팅방</title>
+<title>채팅</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -12,10 +12,7 @@
 <!-- 로그인 / 회원가입 -->
 <section class="auth" id="auth" hidden>
   <div class="card">
-    <div class="brand dark">
-      <svg width="34" height="34" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 6a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-6 5v-5H8a4 4 0 0 1-4-4z" fill="#06c755"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="15" cy="11" r="1.6" fill="#fff"/><circle cx="19" cy="11" r="1.6" fill="#fff"/></svg>
-      우리 채팅방
-    </div>
+    <div class="logo"><svg width="52" height="52" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 6a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-6 5v-5H8a4 4 0 0 1-4-4z" fill="#06c755"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="15" cy="11" r="1.6" fill="#fff"/><circle cx="19" cy="11" r="1.6" fill="#fff"/></svg></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-login" class="on" aria-selected="true">로그인</button>
       <button role="tab" id="tab-signup" aria-selected="false">회원가입</button>
@@ -25,33 +22,27 @@
       <label id="nick-wrap" hidden>닉네임<input id="nickname" maxlength="20" placeholder="채팅에 보일 이름"></label>
       <label>비밀번호<input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8자 이상"></label>
       <label id="pw2-wrap" hidden>비밀번호 확인<input id="password2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>
-      <p class="note" id="signup-note" hidden>1:1 대화와 비밀 채널은 운영을 위해 관리자가 볼 수 있어요.</p>
+      <p class="note" id="signup-note" hidden>1:1 대화와 그룹 채팅은 운영을 위해 관리자가 볼 수 있어요.</p>
       <p class="err" id="autherr" role="alert"></p>
       <button class="primary" id="authbtn" type="submit">로그인</button>
     </form>
   </div>
 </section>
 
-<!-- 채팅 -->
 <div class="app" id="app" hidden>
   <aside>
-    <div class="brand">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 6a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-6 5v-5H8a4 4 0 0 1-4-4z" fill="#06c755"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="15" cy="11" r="1.6" fill="#fff"/><circle cx="19" cy="11" r="1.6" fill="#fff"/></svg>
-      우리 채팅방
-    </div>
+    <nav class="toptabs" aria-label="화면 고르기">
+      <button id="go-chat" class="on">대화</button>
+      <button id="go-tl">타임라인<i class="newdot" id="tl-dot" hidden></i></button>
+    </nav>
     <div class="sec">
-      <h2>채널</h2>
+      <div class="sec-h"><h2>그룹 채팅</h2><button class="mini" id="new-group">+ 만들기</button></div>
       <ul class="chs" id="chs"></ul>
-      <form class="newch" id="newch">
-        <input id="chname" maxlength="24" placeholder="새 채널 이름" aria-label="새 채널 이름">
-        <button type="submit">추가</button>
-        <label class="lockchk"><input type="checkbox" id="chprivate"> 비밀 채널 (초대한 사람만)</label>
-      </form>
     </div>
     <div class="sec">
       <h2>1:1 대화</h2>
       <ul class="chs" id="dms"></ul>
-      <p class="hint" id="dm-hint">아래 친구 목록에서 이름을 누르면 1:1 대화가 시작돼요.</p>
+      <p class="hint" id="dm-hint">친구 이름을 누르고 '1:1 대화'를 고르면 시작돼요.</p>
     </div>
     <div class="sec admin" id="admin-sec" hidden>
       <h2>관리자 · 모든 1:1 대화 (읽기 전용)</h2>
@@ -63,7 +54,7 @@
       <ul class="people" id="ppl"></ul>
     </div>
     <div class="mebox">
-      <button class="meopen" id="profile-open" aria-label="내 프로필 편집">
+      <button class="meopen" id="profile-open" aria-label="내 프로필">
         <span id="my-av"></span>
         <span class="me-txt"><strong id="my-nick"></strong><small id="my-id"></small></span>
       </button>
@@ -71,23 +62,69 @@
     </div>
   </aside>
   <main>
-    <header>
-      <button class="menu" id="menu" aria-label="채널 목록 열기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <span id="head-av"></span><div class="htxt"><h1 id="title"># 일반</h1><p id="sub"></p></div>
-      <div class="hact" id="hact"></div>
-    </header>
-    <div class="banner" id="banner"></div>
-    <div id="log" aria-live="polite"></div>
-    <div class="typing" id="typing"></div>
-    <div class="stk-panel" id="stk-panel" hidden></div>
-    <form id="form" class="composer">
-      <button type="button" class="stk-btn" id="stk-btn" aria-label="스티커" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><path d="M8 14.5q4 3.5 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <textarea id="msg" rows="1" placeholder="메시지 입력" title="Enter 전송, Shift+Enter 줄바꿈" aria-label="메시지"></textarea>
-      <button class="send" id="send" type="submit" aria-label="보내기" disabled><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 10l14-7-5 15-2.5-6z" fill="currentColor"/></svg></button>
-    </form>
+    <!-- 대화 -->
+    <section class="view" id="chat-view">
+      <header>
+        <button class="menu" aria-label="목록 열기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <span id="head-av"></span><div class="htxt"><h1 id="title"></h1><p id="sub"></p></div>
+        <div class="hact" id="hact"></div>
+      </header>
+      <div class="banner" id="banner"></div>
+      <div id="log" aria-live="polite"></div>
+      <div class="typing" id="typing"></div>
+      <div class="stk-panel" id="stk-panel" hidden></div>
+      <form id="form" class="composer">
+        <button type="button" class="stk-btn" id="stk-btn" aria-label="스티커" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><path d="M8 14.5q4 3.5 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <textarea id="msg" rows="1" placeholder="메시지 입력" title="Enter 전송, Shift+Enter 줄바꿈" aria-label="메시지"></textarea>
+        <button class="send" id="send" type="submit" aria-label="보내기" disabled><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 10l14-7-5 15-2.5-6z" fill="currentColor"/></svg></button>
+      </form>
+    </section>
+
+    <!-- 타임라인 -->
+    <section class="view" id="tl-view" hidden>
+      <header>
+        <button class="menu" aria-label="목록 열기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        <button class="back" id="tl-back" hidden aria-label="전체 타임라인으로"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M12.5 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="htxt"><h1 id="tl-title">타임라인</h1><p id="tl-sub">친구들의 소식</p></div>
+      </header>
+      <div class="tl-scroll" id="tl-scroll">
+        <div class="tl-col">
+          <div id="tl-head"></div>
+          <form class="compose" id="compose">
+            <div class="c-top"><span id="c-av"></span><textarea id="c-text" rows="2" maxlength="1000" placeholder="무슨 일이 있었나요?" aria-label="새 글"></textarea></div>
+            <div class="c-img" id="c-img" hidden></div>
+            <div class="c-bar">
+              <label class="ghost icon" title="사진 넣기"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7" cy="8.5" r="1.6" fill="currentColor"/><path d="M3 15l4.5-4.5 3 3 2.5-2.5 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>사진<input type="file" id="c-file" accept="image/*" hidden></label>
+              <select id="c-vis" aria-label="공개 범위">
+                <option value="all">전체 공개</option>
+                <option value="some">일부 공개</option>
+                <option value="me">나만 보기</option>
+              </select>
+              <button type="button" class="ghost" id="c-aud" hidden>볼 친구 고르기</button>
+              <button type="submit" class="primary small" id="c-post" disabled>올리기</button>
+            </div>
+            <p class="err" id="c-err" role="alert"></p>
+          </form>
+          <div id="feed"></div>
+          <button class="ghost more" id="tl-more" hidden>더 보기</button>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
-<!-- 프로필 편집 -->
+
+<!-- 친구 프로필 카드 -->
+<dialog id="card" aria-labelledby="card-name">
+  <div class="card-in">
+    <div id="card-av"></div>
+    <h2 id="card-name"></h2>
+    <p id="card-bio"></p>
+    <div class="card-btns" id="card-btns"></div>
+    <button class="ghost" id="card-close">닫기</button>
+  </div>
+</dialog>
+
+<!-- 내 프로필 편집 -->
 <dialog id="profile" aria-labelledby="profile-h">
   <form method="dialog" id="profile-form">
     <h2 id="profile-h">내 프로필</h2>
@@ -97,6 +134,7 @@
       <button type="button" class="ghost" id="pf-remove">사진 지우기</button>
     </div>
     <label class="pf-field">닉네임<input id="pf-nick" maxlength="20"></label>
+    <label class="pf-field">상태 메시지<input id="pf-bio" maxlength="60" placeholder="한 줄로 나를 소개해 보세요"></label>
     <p class="err" id="pf-err" role="alert"></p>
     <div class="pf-actions">
       <button type="button" class="ghost" id="pf-cancel">닫기</button>
@@ -104,19 +142,23 @@
     </div>
   </form>
 </dialog>
-<!-- 비밀 채널 초대 -->
-<dialog id="invite" aria-labelledby="invite-h">
-  <form method="dialog" id="invite-form">
-    <h2 id="invite-h">친구 초대</h2>
-    <ul class="pick" id="invite-list"></ul>
-    <p class="err" id="invite-err" role="alert"></p>
+
+<!-- 친구 고르기 (그룹 만들기 / 초대 / 일부 공개) -->
+<dialog id="picker" aria-labelledby="picker-h">
+  <form method="dialog" id="picker-form">
+    <h2 id="picker-h"></h2>
+    <label class="pf-field" id="picker-name-wrap">그룹 이름<input id="picker-name" maxlength="24" placeholder="예) 주말 등산 모임"></label>
+    <ul class="pick" id="picker-list"></ul>
+    <p class="err" id="picker-err" role="alert"></p>
     <div class="pf-actions">
-      <button type="button" class="ghost" id="invite-cancel">닫기</button>
-      <button type="submit" class="primary">초대하기</button>
+      <button type="button" class="ghost" id="picker-cancel">닫기</button>
+      <button type="submit" class="primary" id="picker-ok"></button>
     </div>
   </form>
 </dialog>
+
 <script src="/socket.io/socket.io.js"></script>
 <script src="/app.js"></script>
+<script src="/timeline.js"></script>
 </body>
 </html>

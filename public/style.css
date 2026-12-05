@@ -6,7 +6,7 @@
 --side:light-dark(#fff,#16191e);--bg:light-dark(#fff,#16191e);
 --ink:light-dark(#111418,#eceef1);--mute:light-dark(#8a9099,#8d949e);
 --line:light-dark(#eceef1,#262a31);--hover:light-dark(#f4f5f7,#20242b);
---bub:light-dark(#fff,#2b313a);--field:light-dark(#f1f2f4,#222730)}
+--bub:light-dark(#fff,#2b313a);--tlbg:light-dark(#f2f3f5,#111418);--card:light-dark(#fff,#1c2027);--field:light-dark(#f1f2f4,#222730)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -14,13 +14,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR"
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
-.brand svg{flex:none}
 
 /* ---------- 로그인 ---------- */
 .auth{min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--green);overflow-y:auto}
 .card{width:min(380px,100%);background:var(--bg);border-radius:18px;padding:32px 26px 26px;box-shadow:0 18px 50px #0003}
-.brand.dark{font-size:24px;margin-bottom:24px;justify-content:center}
+.logo{display:grid;place-items:center;margin-bottom:22px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-bottom:22px}
 .tabs button{border:0;background:none;min-height:44px;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--green)}
@@ -36,7 +34,6 @@ button{cursor:pointer}
 /* ---------- 채팅 레이아웃 ---------- */
 .app{display:grid;grid-template-columns:300px minmax(0,1fr);height:100dvh}
 aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
-aside .brand{padding:18px 18px 14px}
 .sec{padding:6px 0 10px}
 .sec h2{font-size:12px;font-weight:500;color:var(--mute);margin:6px 18px 6px}
 .chs{list-style:none;margin:0;padding:0}
@@ -56,7 +53,10 @@ aside .brand{padding:18px 18px 14px}
 .me-txt small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .mebox button{background:none;border:1px solid var(--line);border-radius:8px;font-size:13px;padding:0 10px;min-height:34px;white-space:nowrap;color:var(--mute)}
 
-main{display:flex;flex-direction:column;height:100dvh;background:var(--chatbg)}
+main{height:100dvh;min-width:0}
+.view{display:flex;flex-direction:column;height:100dvh}
+#chat-view{background:var(--chatbg)}
+#tl-view{background:var(--tlbg)}
 header{display:flex;align-items:center;gap:12px;padding:12px clamp(14px,3vw,24px);background:var(--bg);border-bottom:1px solid var(--line)}
 header h1{font-size:17px;margin:0;line-height:1.2}
 header p{margin:0;font-size:12px;color:var(--mute)}
@@ -185,3 +185,79 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 .pick label:hover{background:var(--hover)}
 .pick input{width:20px;height:20px;accent-color:var(--green);flex:none}
 @media(max-width:760px){.stk{width:120px;height:120px}.hbtn{padding:0 10px}}
+
+/* ---------- 위쪽 탭 · 그룹 채팅 ---------- */
+.toptabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:14px 14px 6px;position:sticky;top:0;background:var(--side);z-index:1}
+.toptabs button{position:relative;border:0;background:var(--field);border-radius:10px;min-height:42px;font-weight:500;color:var(--mute)}
+.toptabs button.on{background:var(--green);color:#fff;font-weight:700}
+.newdot{position:absolute;top:8px;right:14px;width:8px;height:8px;border-radius:50%;background:#ff4d4f}
+.sec-h{display:flex;align-items:center;justify-content:space-between;padding-right:14px}
+.sec-h h2{margin-bottom:6px}
+.mini{border:0;background:none;color:var(--green);font-weight:700;font-size:13px;padding:6px 8px;border-radius:8px}
+.mini:hover{background:var(--hover)}
+.back{background:none;border:0;width:40px;height:40px;display:grid;place-items:center;margin-left:-8px;border-radius:50%}
+.back:hover{background:var(--hover)}
+
+/* ---------- 프로필 카드 ---------- */
+#card{width:min(320px,calc(100vw - 32px))}
+.card-in{display:grid;justify-items:center;gap:10px;padding:28px 22px 18px;text-align:center}
+.card-in h2{margin:4px 0 0;font-size:20px}
+.card-in p{margin:0;color:var(--mute);font-size:14px;min-height:1.4em}
+.card-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px}
+.card-btns button{min-height:46px}
+#card-close{width:100%;background:none}
+#picker-form{display:grid;gap:12px;padding:22px}
+#picker-form h2{margin:0;font-size:17px}
+
+/* ---------- 타임라인 ---------- */
+.tl-scroll{flex:1;overflow-y:auto}
+.tl-col{max-width:620px;margin:0 auto;padding:16px clamp(10px,3vw,16px) 40px;display:grid;gap:12px}
+.tl-prof{background:var(--card);border-radius:16px;padding:22px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;box-shadow:0 1px 2px #0000000d}
+.tl-pt h2{margin:0;font-size:20px}
+.tl-pt p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.tl-prof .big{width:80px;height:80px;font-size:32px}
+.compose,.post{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 1px 2px #0000000d}
+.c-top{display:flex;gap:12px;align-items:flex-start}
+.c-top .av{width:40px;height:40px}
+#c-text{flex:1;border:0;background:var(--field);border-radius:12px;padding:10px 14px;font-size:16px;resize:none;min-height:46px;line-height:1.45}
+#c-text:focus{outline:0;box-shadow:0 0 0 2px var(--green)}
+.c-img{position:relative;margin:12px 0 0 52px}
+.c-img img{display:block;max-width:100%;max-height:260px;border-radius:10px}
+.c-x{position:absolute;top:6px;left:6px;width:30px;height:30px;border-radius:50%;border:0;background:#000a;color:#fff}
+.c-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0 52px}
+.ghost.icon{gap:6px;grid-auto-flow:column}
+#c-vis{border:0;background:var(--field);border-radius:8px;min-height:40px;padding:0 10px;font-size:14px}
+.primary.small{min-height:40px;padding:0 18px;font-size:14px;border-radius:8px}
+#c-post{margin-left:auto}
+#compose .err{margin:8px 0 0 52px}
+.tl-empty{text-align:center;color:var(--mute);padding:40px 0;font-size:14px}
+.tl-empty img{display:block;margin:0 auto 8px}
+.more{justify-self:center;padding:0 24px}
+.p-head{display:flex;align-items:center;gap:10px}
+.p-head .av{width:42px;height:42px}
+.p-who{flex:1;display:grid;line-height:1.3}
+.p-name{background:none;border:0;padding:0;text-align:left;font-weight:700;font-size:15px}
+.p-meta{font-size:12px;color:var(--mute)}
+.vis{display:inline-flex;align-items:center;gap:3px}
+.vis-some{color:#2f80ed}.vis-me{color:#b26a00}
+.p-del,.c-del{background:none;border:0;color:var(--mute);font-size:12px;padding:4px}
+.p-del:hover,.c-del:hover{color:#e5484d}
+.p-text{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.6}
+.p-img{display:block;width:100%;max-height:620px;object-fit:cover;border-radius:12px;margin-top:12px;background:var(--field)}
+.p-acts{display:flex;gap:4px;border-top:1px solid var(--line);margin-top:12px;padding-top:6px}
+.p-acts button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;border-radius:8px;min-height:40px;color:var(--mute);font-size:14px}
+.p-acts button:hover{background:var(--hover)}
+.p-like.on{color:#ff4d6d;--hf:#ff4d6d;font-weight:700}
+.p-comments{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.p-comments li{display:flex;gap:8px;align-items:flex-start}
+.cav{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px}
+.c-body{background:var(--field);border-radius:14px;padding:7px 12px;font-size:14px;overflow-wrap:anywhere}
+.c-meta{display:block;font-size:11px;color:var(--mute);margin-top:2px}
+.p-cform{display:flex;gap:6px;margin-top:10px}
+.p-cform input{flex:1;border:0;background:var(--field);border-radius:20px;padding:9px 14px;font-size:16px}
+.p-cform input:focus{outline:0;box-shadow:0 0 0 2px var(--green)}
+.p-err{margin:8px 0 0}
+@media(max-width:600px){.c-img,.c-bar,#compose .err{margin-left:0}.tl-prof{grid-template-columns:auto minmax(0,1fr)}.tl-pb{grid-column:1/-1}.tl-pb button{width:100%}}
+#feed{display:grid;gap:12px}
+#compose .err:empty{display:none}
+.p-cform .primary.small{padding:0 14px}
