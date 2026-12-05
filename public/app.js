@@ -6,19 +6,25 @@ const colorOf = id => COLORS[Math.abs(Number(id) * 7919) % COLORS.length];
 const fmtTime = ts => new Date(ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 const fmtDay = ts => new Date(ts).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
 const dayKey = ts => new Date(ts).toDateString();
+const LOCK = '<svg class="lock" width="12" height="12" viewBox="0 0 12 12" aria-label="비밀"><rect x="2" y="5" width="8" height="6" rx="1.5" fill="currentColor"/><path d="M4 5V3.6a2 2 0 0 1 4 0V5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 
 let me = null, socket = null;
 let users = {};          // id -> { id, nickname, avatar }
-let channels = [];       // 공개 채널
-let dms = [];            // [{ id, other, last_id, last_text }]
-let cur = null, msgs = [], online = [], fresh = new Set();
+let channels = [];       // 공개 + 비밀 채널 (비밀 채널은 members 포함)
+let dms = [];            // 내 1:1 대화 [{ id, other, last_text }]
+let allDms = [];         // 관리자용: 모든 1:1 대화 [{ id, a, b, last_text }]
+let stickers = [];       // [{ id, label }]
+let cur = null, msgs = [], online = [], fresh = new Set(), readonly = false;
 let reads = new Map();   // 지금 대화방: userId -> 마지막으로 읽은 메시지 id
 let unread = {};         // channelId -> 안 읽은 수
 let myRead = {};         // channelId -> 내가 서버에 알린 마지막 읽음
 const typers = new Map();
 
+fetch('/stickers/stickers.json').then(r => r.json()).then(l => { stickers = l; renderStickers(); }).catch(() => {});
+
 const nick = id => users[id]?.nickname || '알 수 없음';
 const isOnline = id => online.some(o => o.id === id);
+const known = id => channels.some(c => c.id === id) || dms.some(d => d.id === id) || allDms.some(d => d.id === id);
 // 프로필 사진(있으면) 또는 이름 첫 글자 동그라미
 function avatar(id, cls = 'av') {
   const u = users[id];
@@ -27,9 +33,11 @@ function avatar(id, cls = 'av') {
 }
 function curRoom() {
   const c = channels.find(c => c.id === cur);
-  if (c) return { type: 'public', ...c };
+  if (c) return { ...c };
   const d = dms.find(d => d.id === cur);
-  return d ? { type: 'dm', ...d } : null;
+  if (d) return { type: 'dm', ...d };
+  const a = allDms.find(d => d.id === cur);
+  return a ? { type: 'admin-dm', ...a } : null;
 }
 
 // ---------- 로그인 / 회원가입 ----------
@@ -39,7 +47,7 @@ function setMode(m) {
   const signup = m === 'signup';
   $('tab-login').classList.toggle('on', !signup); $('tab-login').setAttribute('aria-selected', !signup);
   $('tab-signup').classList.toggle('on', signup); $('tab-signup').setAttribute('aria-selected', signup);
-  $('nick-wrap').hidden = !signup; $('pw2-wrap').hidden = !signup;
+  $('nick-wrap').hidden = !signup; $('pw2-wrap').hidden = !signup; $('signup-note').hidden = !signup;
   $('password').autocomplete = signup ? 'new-password' : 'current-password';
   $('authbtn').textContent = signup ? '가입하고 시작하기' : '로그인';
   $('autherr').textContent = '';
@@ -74,7 +82,7 @@ $('authform').addEventListener('submit', async e => {
 
 $('logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
-  socket?.disconnect(); socket = null; me = null; cur = null; started = false;
+  socket?.disconnect(); socket = null; me = null; cur = null; started = false; allDms = [];
   $('app').hidden = true; $('auth').hidden = false; setMode('login'); $('username').focus();
 };
 
@@ -84,6 +92,7 @@ const banner = t => { $('banner').textContent = t || ''; };
 function startChat(user) {
   me = user; users[me.id] = me;
   $('auth').hidden = true; $('app').hidden = false;
+  $('admin-sec').hidden = !me.isAdmin;
   renderMe();
   socket = io();
   socket.on('connect', () => { banner(''); if (cur) join(cur); });
@@ -97,8 +106,14 @@ function startChat(user) {
     if (users[me.id]) me = { ...me, ...users[me.id] };
     renderMe(); renderSide(); renderHeader(); renderLog();
   });
-  socket.on('channels', list => { channels = list; pickStart(); renderSide(); });
+  socket.on('channels', list => {
+    channels = list;
+    // 비밀 채널에서 나갔거나 내보내졌으면 기본 채널로
+    if (cur && started && !known(cur)) join(channels[0]?.id);
+    pickStart(); renderSide(); renderHeader();
+  });
   socket.on('dms', list => { dms = list; pickStart(); renderSide(); renderHeader(); });
+  socket.on('allDms', list => { allDms = list; renderSide(); renderHeader(); });
   socket.on('unread', map => { unread = map; if (cur) unread[cur] = 0; renderSide(); });
   socket.on('online', list => { online = list; renderSide(); renderHeader(); });
   socket.on('ping', p => {
@@ -131,13 +146,14 @@ function pickStart() {
   if (started || !channels.length) return;
   started = true;
   const want = Number(location.hash.slice(1));
-  join(channels.some(c => c.id === want) || dms.some(d => d.id === want) ? want : channels[0].id);
+  join(known(want) ? want : channels[0].id);
 }
 
 function join(id) {
   if (!id || !socket) return;
   cur = id; msgs = []; fresh.clear(); typers.clear(); reads = new Map();
   unread[id] = 0;
+  closeStickers();
   renderSide(); renderHeader(); renderTyping();
   $('log').innerHTML = '<p class="empty">불러오는 중…</p>';
   history.replaceState(null, '', '#' + id);
@@ -147,13 +163,22 @@ function join(id) {
     if (id !== cur) return;
     msgs = res.messages;
     reads = new Map(res.reads.map(r => [r.user_id, r.last_read_id]));
+    setReadonly(!!res.readonly);
     renderLog(true); markRead();
   });
 }
 
+// 관리자가 남의 대화를 열람할 때는 읽기 전용
+function setReadonly(on) {
+  readonly = on;
+  $('msg').disabled = on; $('stk-btn').disabled = on;
+  $('msg').placeholder = on ? '관리자 열람 중 · 읽기 전용' : '메시지 입력';
+  grow();
+}
+
 // 지금 보고 있는 대화방을 읽음으로 표시
 function markRead() {
-  if (!socket || !cur || document.hidden || !msgs.length) return;
+  if (!socket || !cur || readonly || document.hidden || !msgs.length) return;
   const last = msgs.at(-1).id;
   if ((myRead[cur] || 0) >= last) return;
   myRead[cur] = last;
@@ -177,17 +202,27 @@ const badge = id => unread[id] ? `<span class="badge">${unread[id] > 99 ? '99+' 
 function renderMe() {
   if (!me) return;
   $('my-av').innerHTML = avatar(me.id);
-  $('my-nick').textContent = me.nickname; $('my-id').textContent = '@' + me.username;
+  $('my-nick').textContent = me.nickname + (me.isAdmin ? ' · 관리자' : '');
+  $('my-id').textContent = '@' + me.username;
 }
 
 function renderSide() {
   if (!me) return;
-  $('chs').innerHTML = channels.map(c =>
-    `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="chav" style="background:${colorOf(c.id + 3)}">${esc(c.name.slice(0, 1))}</span><span class="chn">${esc(c.name)}</span>${badge(c.id)}</button></li>`).join('');
+  $('chs').innerHTML = channels.map(c => {
+    const priv = c.type === 'private', mine = !priv || c.members?.includes(me.id);
+    return `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="chav${priv ? ' priv' : ''}" style="background:${priv ? '#3b4252' : colorOf(c.id + 3)}">${esc(c.name.slice(0, 1))}</span>` +
+      `<span class="chn">${esc(c.name)} ${priv ? LOCK : ''}${priv && !mine ? '<small class="tag">열람</small>' : ''}</span>${badge(c.id)}</button></li>`;
+  }).join('');
   $('dms').innerHTML = dms.map(d =>
     `<li><button data-ch="${d.id}" class="${d.id === cur ? 'on' : ''}"><span class="pwrap">${avatar(d.other, 'chav round')}${isOnline(d.other) ? '<i class="on-dot"></i>' : ''}</span>` +
     `<span class="chn2"><span class="chn">${esc(nick(d.other))}</span><small>${esc(d.last_text || '대화를 시작해 보세요')}</small></span>${badge(d.id)}</button></li>`).join('');
   $('dm-hint').hidden = dms.length > 0;
+  if (me.isAdmin) {
+    $('alldms').innerHTML = allDms.map(d =>
+      `<li><button data-ch="${d.id}" class="${d.id === cur ? 'on' : ''}"><span class="pair">${avatar(d.a, 'chav round sm')}${avatar(d.b, 'chav round sm')}</span>` +
+      `<span class="chn2"><span class="chn">${esc(nick(d.a))} ↔ ${esc(nick(d.b))}</span><small>${esc(d.last_text || '아직 메시지 없음')}</small></span></button></li>`).join('');
+    $('alldms-hint').hidden = allDms.length > 0;
+  }
   const people = Object.values(users).sort((a, b) =>
     (b.id === me.id) - (a.id === me.id) || isOnline(b.id) - isOnline(a.id) || a.nickname.localeCompare(b.nickname, 'ko'));
   $('ppl-h').textContent = `친구 · 접속 ${online.length}명`;
@@ -204,15 +239,27 @@ function renderSide() {
 function renderHeader() {
   const r = curRoom();
   if (!r) return;
+  let acts = '';
   if (r.type === 'dm') {
     $('head-av').innerHTML = avatar(r.other, 'hav');
     $('title').textContent = nick(r.other);
     $('sub').textContent = isOnline(r.other) ? '접속 중 · 1:1 대화' : '1:1 대화';
+  } else if (r.type === 'admin-dm') {
+    $('head-av').innerHTML = '';
+    $('title').textContent = `${nick(r.a)} ↔ ${nick(r.b)}`;
+    $('sub').textContent = '관리자 열람 · 읽기 전용';
+  } else if (r.type === 'private') {
+    $('head-av').innerHTML = '';
+    $('title').innerHTML = `${esc(r.name)} ${LOCK}`;
+    const member = r.members?.includes(me.id);
+    $('sub').textContent = `비밀 채널 · ${r.members?.length || 0}명` + (member ? '' : ' · 관리자 열람');
+    acts = `<button class="hbtn" id="h-invite">초대</button>` + (member ? `<button class="hbtn" id="h-leave">나가기</button>` : '');
   } else {
     $('head-av').innerHTML = '';
     $('title').textContent = '# ' + r.name;
     $('sub').textContent = !r.created_by ? '모두가 함께 쓰는 기본 채널' : `${nick(r.created_by)} 님이 만든 채널`;
   }
+  $('hact').innerHTML = acts;
 }
 
 // 내 메시지를 읽은 사람 수 (나 빼고)
@@ -222,36 +269,50 @@ function readCount(m) {
   return n;
 }
 
+function stickerImg(id) {
+  const s = stickers.find(s => s.id === id);
+  return `<img class="stk" src="/stickers/${encodeURIComponent(id)}.svg" alt="스티커: ${esc(s?.label || id)}" width="140" height="140">`;
+}
+
 function renderLog(jump) {
   if (!me || !cur) return;
   const log = $('log');
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
   const r = curRoom();
+  const watched = r && r.type !== 'public';
+  const notice = watched ? `<p class="watch">이 대화는 운영을 위해 관리자가 볼 수 있어요.</p>` : '';
   if (!msgs.length) {
-    log.innerHTML = `<div class="empty"><svg width="72" height="60" viewBox="0 0 72 60"><rect x="4" y="6" width="44" height="30" rx="12" fill="#ffffffaa"/><rect x="24" y="22" width="44" height="30" rx="12" fill="#06c755"/><circle cx="38" cy="37" r="2.4" fill="#fff"/><circle cx="46" cy="37" r="2.4" fill="#fff"/><circle cx="54" cy="37" r="2.4" fill="#fff"/></svg>` +
+    log.innerHTML = notice + `<div class="empty"><img src="/stickers/hello.svg" width="120" height="120" alt="">` +
       (r?.type === 'dm' ? `${esc(nick(r.other))} 님과의 1:1 대화예요.<br>먼저 인사해 보세요!` : '아직 메시지가 없어요.<br>첫 인사를 남겨 보세요!') + '</div>';
     return;
   }
-  const isDM = r?.type === 'dm';
-  let html = '', lastDay = '', lastBy = null, lastTs = 0;
+  const isDM = r?.type === 'dm' || r?.type === 'admin-dm';
+  let html = notice, lastDay = '', lastBy = null, lastTs = 0;
   for (const m of msgs) {
     const d = dayKey(m.ts);
     if (d !== lastDay) { html += `<div class="day">${esc(fmtDay(m.ts))}</div>`; lastDay = d; lastBy = null; }
+    if (m.kind === 'system') { html += `<div class="sys">${esc(m.text)}</div>`; lastBy = null; continue; }
     const mine = m.user_id === me.id, cont = m.user_id === lastBy && m.ts - lastTs < 5 * 60e3;
     const rc = mine ? readCount(m) : 0;
-    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${fresh.has(m.id) ? ' new' : ''}">` +
+    const canDel = mine || me.isAdmin;
+    const body = m.kind === 'sticker' ? stickerImg(m.text) : `<div class="b">${esc(m.text)}</div>`;
+    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${m.kind === 'sticker' ? ' sticker' : ''}${fresh.has(m.id) ? ' new' : ''}">` +
       (mine ? '' : `<button class="avbtn${cont ? ' gap' : ''}" data-user="${m.user_id}" tabindex="${cont ? -1 : 0}" aria-label="${esc(nick(m.user_id))} 님과 1:1 대화">${avatar(m.user_id)}</button>`) +
       `<div class="col">${!mine && !cont ? `<div class="who">${esc(nick(m.user_id))}</div>` : ''}` +
-      `<div class="line"><div class="b">${esc(m.text)}</div><span class="meta">` +
+      `<div class="line">${body}<span class="meta">` +
       (rc ? `<span class="rd">${isDM ? '읽음' : '읽음 ' + rc}</span>` : '') +
-      (mine ? `<button class="del" data-del="${m.id}" aria-label="메시지 삭제">삭제</button>` : '') +
+      (canDel ? `<button class="del" data-del="${m.id}" aria-label="메시지 삭제">삭제</button>` : '') +
       `<span class="t">${esc(fmtTime(m.ts))}</span></span>` +
       `</div></div></div>`;
     lastBy = m.user_id; lastTs = m.ts;
   }
   fresh.clear();
   log.innerHTML = html;
-  if (jump || near || msgs.at(-1)?.user_id === me.id) log.scrollTop = log.scrollHeight;
+  if (jump || near || msgs.at(-1)?.user_id === me.id) {
+    log.scrollTop = log.scrollHeight;
+    // 스티커 그림이 늦게 뜨면 다시 맨 아래로
+    log.querySelectorAll('img.stk').forEach(i => i.complete || i.addEventListener('load', () => { log.scrollTop = log.scrollHeight; }, { once: true }));
+  }
 }
 
 function renderTyping() {
@@ -262,36 +323,84 @@ function renderTyping() {
 }
 setInterval(renderTyping, 1500);
 
+// ---------- 스티커 ----------
+function renderStickers() {
+  $('stk-panel').innerHTML = stickers.map(s =>
+    `<button type="button" data-stk="${esc(s.id)}" aria-label="${esc(s.label)} 스티커 보내기"><img src="/stickers/${encodeURIComponent(s.id)}.svg" alt="" width="80" height="80" loading="lazy"></button>`).join('');
+}
+function closeStickers() { $('stk-panel').hidden = true; $('stk-btn').setAttribute('aria-expanded', 'false'); $('stk-btn').classList.remove('on'); }
+$('stk-btn').onclick = () => {
+  const open = $('stk-panel').hidden;
+  $('stk-panel').hidden = !open; $('stk-btn').setAttribute('aria-expanded', String(open)); $('stk-btn').classList.toggle('on', open);
+};
+$('stk-panel').addEventListener('click', e => {
+  const b = e.target.closest('[data-stk]');
+  if (!b || !socket || readonly) return;
+  socket.emit('sticker', { channelId: cur, sticker: b.dataset.stk }, r => { if (r?.error) banner(r.error); else closeStickers(); });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stk-panel').hidden) closeStickers(); });
+
 // ---------- 클릭 ----------
 $('app').addEventListener('click', e => {
+  if (e.target.closest('#h-invite')) return openInvite();
+  if (e.target.closest('#h-leave')) return leaveChannel();
   const del = e.target.closest('[data-del]');
   if (del) return socket.emit('delete', Number(del.dataset.del), r => r?.error && banner(r.error));
   const ch = e.target.closest('[data-ch]');
   if (ch) return join(Number(ch.dataset.ch));
   const u = e.target.closest('[data-user]');
   if (u) return openDM(Number(u.dataset.user));
-  if (e.target.closest('#log')) $('app').classList.remove('open');
+  if (e.target.closest('#log')) { $('app').classList.remove('open'); closeStickers(); }
 });
 $('menu').onclick = () => $('app').classList.toggle('open');
 window.addEventListener('hashchange', () => {
   const id = Number(location.hash.slice(1));
-  if (id && id !== cur && (channels.some(c => c.id === id) || dms.some(d => d.id === id))) join(id);
+  if (id && id !== cur && known(id)) join(id);
 });
 
 $('newch').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('chname').value.trim();
   if (!name || !socket) return;
-  socket.emit('createChannel', name, r => {
+  socket.emit('createChannel', { name, private: $('chprivate').checked }, r => {
     if (r?.error) return banner(r.error);
-    $('chname').value = '';
+    $('chname').value = ''; $('chprivate').checked = false;
     setTimeout(() => join(r.id), 50);
   });
 });
 
+function leaveChannel() {
+  const r = curRoom();
+  if (!r || r.type !== 'private') return;
+  if (!window.confirm(`'${r.name}' 비밀 채널에서 나갈까요? 다시 들어오려면 초대를 받아야 해요.`)) return;
+  socket.emit('leave', r.id, res => { if (res?.error) banner(res.error); else join(channels.find(c => c.type === 'public')?.id); });
+}
+
+// ---------- 비밀 채널 초대 ----------
+const inv = $('invite');
+function openInvite() {
+  const r = curRoom();
+  if (!r || r.type !== 'private') return;
+  const others = Object.values(users).filter(u => !r.members?.includes(u.id)).sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
+  $('invite-h').textContent = `'${r.name}'에 친구 초대`;
+  $('invite-list').innerHTML = others.length ? others.map(u =>
+    `<li><label><input type="checkbox" value="${u.id}">${avatar(u.id, 'pav')}<span>${esc(u.nickname)}</span></label></li>`).join('')
+    : '<li class="hint">초대할 수 있는 친구가 없어요. 모두 이미 들어와 있어요.</li>';
+  $('invite-err').textContent = '';
+  inv.showModal();
+}
+$('invite-cancel').onclick = () => inv.close();
+inv.addEventListener('click', e => { if (e.target === inv) inv.close(); });
+$('invite-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const userIds = [...$('invite-list').querySelectorAll('input:checked')].map(i => Number(i.value));
+  if (!userIds.length) return ($('invite-err').textContent = '초대할 친구를 골라 주세요.');
+  socket.emit('invite', { channelId: cur, userIds }, r => { if (r?.error) $('invite-err').textContent = r.error; else inv.close(); });
+});
+
 // ---------- 메시지 입력 ----------
 const msgEl = $('msg');
-const grow = () => { msgEl.style.height = 'auto'; msgEl.style.height = Math.min(msgEl.scrollHeight, 140) + 'px'; $('send').disabled = !msgEl.value.trim(); };
+function grow() { msgEl.style.height = 'auto'; msgEl.style.height = Math.min(msgEl.scrollHeight, 140) + 'px'; $('send').disabled = readonly || !msgEl.value.trim(); }
 let lastTyping = 0;
 msgEl.addEventListener('input', () => {
   grow();
@@ -301,7 +410,7 @@ msgEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey &&
 $('form').addEventListener('submit', e => {
   e.preventDefault();
   const text = msgEl.value.trim();
-  if (!text || !socket) return;
+  if (!text || !socket || readonly) return;
   $('send').disabled = true;
   socket.emit('message', { channelId: cur, text }, r => {
     if (r?.error) { banner(r.error); grow(); return; }

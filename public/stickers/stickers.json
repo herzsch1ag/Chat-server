@@ -1,0 +1,50 @@
+[
+ {
+  "id": "hello",
+  "label": "안녕"
+ },
+ {
+  "id": "good",
+  "label": "좋아"
+ },
+ {
+  "id": "lol",
+  "label": "ㅋㅋㅋ"
+ },
+ {
+  "id": "thanks",
+  "label": "고마워"
+ },
+ {
+  "id": "sorry",
+  "label": "미안해"
+ },
+ {
+  "id": "angry",
+  "label": "흥"
+ },
+ {
+  "id": "sad",
+  "label": "슬퍼"
+ },
+ {
+  "id": "congrats",
+  "label": "축하해"
+ },
+ {
+  "id": "love",
+  "label": "사랑해"
+ },
+ {
+  "id": "what",
+  "label": "응?"
+ },
+ {
+  "id": "night",
+  "label": "잘 자"
+ },
+ {
+  "id": "fighting",
+  "label": "파이팅"
+ }
+]

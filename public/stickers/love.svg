@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<ellipse cx="100" cy="176" rx="62" ry="9" fill="#000" opacity=".12"/>
+<path d="M100 58q-2-18-14-26 16-2 18 18M101 58q4-22 22-26-4 20-20 26" fill="#5ccf6f" stroke="#3b2f2f" stroke-width="4" stroke-linejoin="round"/>
+<path d="M100 58c44 0 70 30 70 64 0 32-26 50-70 50s-70-18-70-50c0-34 26-64 70-64z" fill="#ffe8ee" stroke="#3b2f2f" stroke-width="5"/>
+<path d="M56 84q14-16 34-20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+<ellipse cx="62" cy="128" rx="11" ry="7" fill="#ffb3b3" opacity=".85"/><ellipse cx="138" cy="128" rx="11" ry="7" fill="#ffb3b3" opacity=".85"/>
+<path transform="translate(78 100)" d="M0 6c-4-8-16-6-14 3 1 6 9 11 14 15 5-4 13-9 14-15 2-9-10-11-14-3z" fill="#ff4d6d"/><path transform="translate(122 100)" d="M0 6c-4-8-16-6-14 3 1 6 9 11 14 15 5-4 13-9 14-15 2-9-10-11-14-3z" fill="#ff4d6d"/><path d="M90 126q10 10 20 0" fill="none" stroke="#3b2f2f" stroke-width="4.5" stroke-linecap="round"/><path transform="translate(38 62) scale(1.3)" d="M0 6c-4-8-16-6-14 3 1 6 9 11 14 15 5-4 13-9 14-15 2-9-10-11-14-3z" fill="#ff4d6d"/><path transform="translate(168 52) scale(1.6)" d="M0 6c-4-8-16-6-14 3 1 6 9 11 14 15 5-4 13-9 14-15 2-9-10-11-14-3z" fill="#ff4d6d"/><path transform="translate(172 140) scale(1)" d="M0 6c-4-8-16-6-14 3 1 6 9 11 14 15 5-4 13-9 14-15 2-9-10-11-14-3z" fill="#ff4d6d"/>
+<g transform="rotate(-6 46 30)"><rect x="6" y="10" width="81" height="38" rx="19" fill="#ff4d6d" stroke="#3b2f2f" stroke-width="4"/>
+<text x="46.5" y="37" text-anchor="middle" font-size="21" font-weight="800" fill="#fff" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">사랑해</text></g>
+</svg>

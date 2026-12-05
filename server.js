@@ -1,7 +1,8 @@
 // 실시간 채팅 서버
 // - 회원가입/로그인(아이디·비밀번호), 프로필 사진
-// - 공개 채널 + 1:1 대화
-// - 실시간 메시지, 읽음 표시, 안 읽은 메시지 수
+// - 공개 채널, 비밀 채널(초대한 사람만), 1:1 대화
+// - 실시간 메시지, 스티커, 읽음 표시, 안 읽은 메시지 수
+// - 관리자(ADMIN_USERNAMES): 모든 1:1 대화·비밀 채널 열람(읽기 전용), 메시지 삭제
 // 외부 데이터베이스 없이 Node.js 내장 SQLite(node:sqlite)에 저장합니다.
 const path = require('path');
 const fs = require('fs');
@@ -16,6 +17,9 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 const SESSION_DAYS = 30;
 const COOKIE = 'sid';
+// 관리자 아이디 (쉼표로 여러 명): 예) ADMIN_USERNAMES=myid,friend
+const ADMINS = new Set((process.env.ADMIN_USERNAMES || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
+const STICKERS = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'stickers', 'stickers.json'), 'utf8')).map(s => s.id));
 
 // ---------- 데이터베이스 ----------
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
@@ -66,10 +70,12 @@ CREATE TABLE IF NOT EXISTS reads (
 const hasCol = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
 if (!hasCol('users', 'avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEXT');
 if (!hasCol('channels', 'type')) db.exec("ALTER TABLE channels ADD COLUMN type TEXT NOT NULL DEFAULT 'public'");
+if (!hasCol('messages', 'kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
 if (!db.prepare("SELECT 1 FROM channels WHERE type = 'public' LIMIT 1").get()) {
   db.prepare("INSERT INTO channels (name, created_by, created_at, type) VALUES (?, NULL, ?, 'public')").run('일반', Date.now());
 }
 
+const LAST_TEXT = `(SELECT CASE kind WHEN 'sticker' THEN '(스티커)' ELSE text END FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1)`;
 const q = {
   userByName: db.prepare('SELECT * FROM users WHERE username = ?'),
   userById: db.prepare('SELECT id, username, nickname, avatar FROM users WHERE id = ?'),
@@ -81,30 +87,41 @@ const q = {
   getSession: db.prepare('SELECT user_id, expires_at FROM sessions WHERE token_hash = ?'),
   delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
   purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
-  publicChannels: db.prepare("SELECT id, name, created_by FROM channels WHERE type = 'public' ORDER BY id"),
+  publicChannels: db.prepare("SELECT id FROM channels WHERE type = 'public'"),
+  visibleChannels: db.prepare(`SELECT id, name, type, created_by FROM channels
+    WHERE type = 'public' OR (type = 'private' AND id IN (SELECT channel_id FROM channel_members WHERE user_id = ?))
+    ORDER BY id`),
+  allGroupChannels: db.prepare("SELECT id, name, type, created_by FROM channels WHERE type IN ('public', 'private') ORDER BY id"),
+  groupCount: db.prepare("SELECT COUNT(*) AS n FROM channels WHERE type IN ('public', 'private')"),
   channelById: db.prepare('SELECT id, name, type FROM channels WHERE id = ?'),
-  publicByName: db.prepare("SELECT id FROM channels WHERE name = ? AND type = 'public'"),
+  groupByName: db.prepare("SELECT id, type FROM channels WHERE name = ? AND type IN ('public', 'private')"),
+  dmByName: db.prepare("SELECT id FROM channels WHERE name = ? AND type = 'dm'"),
   addChannel: db.prepare('INSERT INTO channels (name, created_by, created_at, type) VALUES (?, ?, ?, ?)'),
   isMember: db.prepare('SELECT 1 FROM channel_members WHERE channel_id = ? AND user_id = ?'),
   addMember: db.prepare('INSERT OR IGNORE INTO channel_members (channel_id, user_id) VALUES (?, ?)'),
+  delMember: db.prepare('DELETE FROM channel_members WHERE channel_id = ? AND user_id = ?'),
   members: db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ?'),
   dmsOf: db.prepare(`SELECT c.id, m2.user_id AS other,
-      (SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id,
-      (SELECT text FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1) AS last_text
+      (SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id, ${LAST_TEXT} AS last_text
     FROM channels c
     JOIN channel_members m1 ON m1.channel_id = c.id AND m1.user_id = ?
     JOIN channel_members m2 ON m2.channel_id = c.id AND m2.user_id != ?
     WHERE c.type = 'dm'
+    ORDER BY last_id IS NULL, last_id DESC`),
+  allDms: db.prepare(`SELECT c.id, MIN(m.user_id) AS a, MAX(m.user_id) AS b,
+      (SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id, ${LAST_TEXT} AS last_text
+    FROM channels c JOIN channel_members m ON m.channel_id = c.id
+    WHERE c.type = 'dm' GROUP BY c.id
     ORDER BY last_id IS NULL, last_id DESC`),
   unread: db.prepare(`SELECT c.id,
       (SELECT COUNT(*) FROM messages m WHERE m.channel_id = c.id AND m.user_id != ?
         AND m.id > COALESCE((SELECT last_read_id FROM reads r WHERE r.channel_id = c.id AND r.user_id = ?), 0)) AS n
     FROM channels c
     WHERE c.type = 'public' OR c.id IN (SELECT channel_id FROM channel_members WHERE user_id = ?)`),
-  history: db.prepare(`SELECT id, channel_id, user_id, text, ts FROM messages
+  history: db.prepare(`SELECT id, channel_id, user_id, kind, text, ts FROM messages
     WHERE channel_id = ? ORDER BY id DESC LIMIT 200`),
   lastMsgId: db.prepare('SELECT MAX(id) AS id FROM messages WHERE channel_id = ?'),
-  addMsg: db.prepare('INSERT INTO messages (channel_id, user_id, text, ts) VALUES (?, ?, ?, ?)'),
+  addMsg: db.prepare('INSERT INTO messages (channel_id, user_id, kind, text, ts) VALUES (?, ?, ?, ?, ?)'),
   msgById: db.prepare('SELECT id, channel_id, user_id FROM messages WHERE id = ?'),
   delMsg: db.prepare('DELETE FROM messages WHERE id = ?'),
   readsOf: db.prepare('SELECT user_id, last_read_id FROM reads WHERE channel_id = ?'),
@@ -114,7 +131,18 @@ const q = {
 };
 setInterval(() => q.purgeSessions.run(Date.now()), 60 * 60 * 1000).unref();
 
-const canAccess = (userId, ch) => !!ch && (ch.type === 'public' || !!q.isMember.get(ch.id, userId));
+const isAdmin = u => !!u && ADMINS.has(String(u.username).toLowerCase());
+const withRole = u => u && { ...u, isAdmin: isAdmin(u) };
+// 누가 어떤 대화방을 읽고/쓸 수 있는지
+function access(u, ch) {
+  if (!ch || !u) return { read: false, write: false };
+  const write = ch.type === 'public' || !!q.isMember.get(ch.id, u.id);
+  return { read: write || isAdmin(u), write };
+}
+function channelsFor(u) {
+  const rows = isAdmin(u) ? q.allGroupChannels.all() : q.visibleChannels.all(u.id);
+  return rows.map(c => (c.type === 'private' ? { ...c, members: q.members.all(c.id).map(r => r.user_id) } : c));
+}
 
 // ---------- 비밀번호 / 세션 ----------
 const hashPassword = (password, salt) =>
@@ -194,7 +222,7 @@ app.post('/api/signup', json, (req, res) => {
   }
   setCookie(req, res, createSession(id), SESSION_DAYS * 86400);
   io.emit('users', q.allUsers.all());
-  res.json({ user: q.userById.get(id) });
+  res.json({ user: withRole(q.userById.get(id)) });
 });
 
 app.post('/api/login', json, (req, res) => {
@@ -207,7 +235,7 @@ app.post('/api/login', json, (req, res) => {
   if (!u || !crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(u.pass_hash, 'hex')))
     return res.status(401).json({ error: '아이디 또는 비밀번호가 맞지 않아요.' });
   setCookie(req, res, createSession(u.id), SESSION_DAYS * 86400);
-  res.json({ user: q.userById.get(u.id) });
+  res.json({ user: withRole(q.userById.get(u.id)) });
 });
 
 app.post('/api/logout', (req, res) => {
@@ -220,7 +248,7 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/me', requireUser, (req, res) => res.json({ user: req.user }));
+app.get('/api/me', requireUser, (req, res) => res.json({ user: withRole(req.user) }));
 
 // 닉네임 변경
 app.patch('/api/profile', json, requireUser, (req, res) => {
@@ -228,8 +256,7 @@ app.patch('/api/profile', json, requireUser, (req, res) => {
   if (!nickname) return res.status(400).json({ error: '닉네임을 입력해 주세요.' });
   q.setNick.run(nickname, req.user.id);
   io.emit('users', q.allUsers.all());
-  broadcastOnline();
-  res.json({ user: q.userById.get(req.user.id) });
+  res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
 // 프로필 사진: 브라우저에서 256x256 JPEG로 줄여서 보냅니다.
@@ -244,14 +271,14 @@ app.post('/api/avatar', express.json({ limit: '400kb' }), requireUser, (req, res
   if (req.user.avatar && /^[\w-]+\.jpg$/.test(req.user.avatar)) fs.rm(path.join(AVATAR_DIR, req.user.avatar), () => {});
   q.setAvatar.run(file, req.user.id);
   io.emit('users', q.allUsers.all());
-  res.json({ user: q.userById.get(req.user.id) });
+  res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
 app.delete('/api/avatar', requireUser, (req, res) => {
   if (req.user.avatar && /^[\w-]+\.jpg$/.test(req.user.avatar)) fs.rm(path.join(AVATAR_DIR, req.user.avatar), () => {});
   q.setAvatar.run(null, req.user.id);
   io.emit('users', q.allUsers.all());
-  res.json({ user: q.userById.get(req.user.id) });
+  res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
 // ---------- 실시간 (Socket.IO) ----------
@@ -261,28 +288,43 @@ const io = new Server(server, { maxHttpBufferSize: 16e3 });
 io.use((socket, next) => {
   const u = userFromCookie(socket.request.headers.cookie);
   if (!u) return next(new Error('unauthorized'));
-  socket.data.user = u;
+  socket.data.uid = u.id;
   socket.data.sess = sha256(parseCookies(socket.request.headers.cookie)[COOKIE]);
   next();
 });
 
 // 접속자: 사용자별로 열린 창과 보고 있는 공개 채널
-const online = new Map(); // userId -> { nickname, sockets: Map(socketId -> channelId|null) }
+const online = new Map(); // userId -> Map(socketId -> 공개 채널 id | null)
 function broadcastOnline() {
-  const list = [...online.entries()].map(([id, o]) => ({ id, channel: [...o.sockets.values()].at(-1) ?? null }));
-  io.emit('online', list);
+  io.emit('online', [...online.entries()].map(([id, s]) => ({ id, channel: [...s.values()].at(-1) ?? null })));
 }
-const sendDms = userId => io.to('user:' + userId).emit('dms', q.dmsOf.all(userId, userId));
-const unreadMap = userId => Object.fromEntries(q.unread.all(userId, userId, userId).map(r => [r.id, r.n]));
+const sendChannels = uid => { const u = q.userById.get(uid); if (u) io.to('user:' + uid).emit('channels', channelsFor(u)); };
+const sendChannelsToAll = () => { for (const uid of online.keys()) sendChannels(uid); };
+const sendDms = uid => io.to('user:' + uid).emit('dms', q.dmsOf.all(uid, uid));
+const sendAllDms = () => io.to('admins').emit('allDms', q.allDms.all());
+const unreadMap = uid => Object.fromEntries(q.unread.all(uid, uid, uid).map(r => [r.id, r.n]));
+
+// 메시지를 저장하고 받을 사람들에게 보냅니다.
+function post(ch, uid, kind, text) {
+  const ts = Date.now();
+  const id = Number(q.addMsg.run(ch.id, uid, kind, text, ts).lastInsertRowid);
+  q.setRead.run(ch.id, uid, id); // 내가 보낸 메시지는 읽은 것으로
+  io.to('ch:' + ch.id).emit('message', { id, channel_id: ch.id, user_id: uid, kind, text, ts });
+  if (ch.type === 'public') io.emit('ping', { channelId: ch.id, userId: uid });
+  else for (const { user_id } of q.members.all(ch.id)) io.to('user:' + user_id).emit('ping', { channelId: ch.id, userId: uid });
+  if (ch.type === 'dm') { for (const { user_id } of q.members.all(ch.id)) sendDms(user_id); sendAllDms(); }
+}
 
 io.on('connection', socket => {
-  const uid = socket.data.user.id;
+  const uid = socket.data.uid;
+  const user = () => q.userById.get(uid);
   socket.join('sess:' + socket.data.sess);
   socket.join('user:' + uid);
-  if (!online.has(uid)) online.set(uid, { sockets: new Map() });
-  online.get(uid).sockets.set(socket.id, null);
+  if (isAdmin(user())) { socket.join('admins'); socket.emit('allDms', q.allDms.all()); }
+  if (!online.has(uid)) online.set(uid, new Map());
+  online.get(uid).set(socket.id, null);
   socket.emit('users', q.allUsers.all());
-  socket.emit('channels', q.publicChannels.all());
+  socket.emit('channels', channelsFor(user()));
   socket.emit('dms', q.dmsOf.all(uid, uid));
   socket.emit('unread', unreadMap(uid));
   broadcastOnline();
@@ -300,37 +342,39 @@ io.on('connection', socket => {
 
   socket.on('join', (channelId, ack) => {
     const ch = q.channelById.get(Number(channelId));
-    if (!canAccess(uid, ch)) return cb(ack)({ error: '들어갈 수 없는 대화방이에요.' });
+    const a = access(user(), ch);
+    if (!a.read) return cb(ack)({ error: '들어갈 수 없는 대화방이에요.' });
     for (const r of socket.rooms) if (r.startsWith('ch:')) socket.leave(r);
     socket.join('ch:' + ch.id);
-    online.get(uid)?.sockets.set(socket.id, ch.type === 'public' ? ch.id : null);
+    online.get(uid)?.set(socket.id, ch.type === 'public' ? ch.id : null);
     broadcastOnline();
-    cb(ack)({ messages: q.history.all(ch.id).reverse(), reads: q.readsOf.all(ch.id) });
+    cb(ack)({ messages: q.history.all(ch.id).reverse(), reads: q.readsOf.all(ch.id), readonly: !a.write });
   });
 
   socket.on('message', (payload, ack) => {
     const text = String(payload?.text ?? '').trim().slice(0, 2000);
     const ch = q.channelById.get(Number(payload?.channelId));
-    if (!text || !canAccess(uid, ch)) return cb(ack)({ error: '보낼 수 없는 메시지예요.' });
+    if (!text || !access(user(), ch).write) return cb(ack)({ error: '이 대화방에는 메시지를 보낼 수 없어요.' });
     if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있어요. 잠시만요.' });
-    const ts = Date.now();
-    const id = Number(q.addMsg.run(ch.id, uid, text, ts).lastInsertRowid);
-    q.setRead.run(ch.id, uid, id); // 내가 보낸 메시지는 읽은 것으로
-    io.to('ch:' + ch.id).emit('message', { id, channel_id: ch.id, user_id: uid, text, ts });
-    if (ch.type === 'public') io.emit('ping', { channelId: ch.id, userId: uid });
-    else for (const { user_id } of q.members.all(ch.id)) {
-      io.to('user:' + user_id).emit('ping', { channelId: ch.id, userId: uid });
-      sendDms(user_id);
-    }
+    post(ch, uid, 'text', text);
+    cb(ack)({ ok: true });
+  });
+
+  socket.on('sticker', (payload, ack) => {
+    const id = String(payload?.sticker ?? '');
+    const ch = q.channelById.get(Number(payload?.channelId));
+    if (!STICKERS.has(id) || !access(user(), ch).write) return cb(ack)({ error: '스티커를 보낼 수 없어요.' });
+    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있어요. 잠시만요.' });
+    post(ch, uid, 'sticker', id);
     cb(ack)({ ok: true });
   });
 
   socket.on('read', payload => {
     const ch = q.channelById.get(Number(payload?.channelId));
     const lastId = Number(payload?.lastId);
-    if (!canAccess(uid, ch) || !Number.isInteger(lastId) || lastId <= 0) return;
-    const max = q.lastMsgId.get(ch.id).id || 0;
-    const target = Math.min(lastId, max);
+    // 관리자가 남의 대화를 열람할 때는 '읽음'을 남기지 않습니다.
+    if (!access(user(), ch).write || !Number.isInteger(lastId) || lastId <= 0) return;
+    const target = Math.min(lastId, q.lastMsgId.get(ch.id).id || 0);
     const prev = q.getRead.get(ch.id, uid)?.last_read_id || 0;
     if (target <= prev) return;
     q.setRead.run(ch.id, uid, target);
@@ -339,7 +383,11 @@ io.on('connection', socket => {
 
   socket.on('delete', (id, ack) => {
     const m = q.msgById.get(Number(id));
-    if (!m || m.user_id !== uid) return cb(ack)({ error: '내 메시지만 지울 수 있어요.' });
+    const u = user();
+    if (!m) return cb(ack)({ error: '이미 지워진 메시지예요.' });
+    const mine = m.user_id === uid;
+    if (!mine && !(isAdmin(u) && access(u, q.channelById.get(m.channel_id)).read))
+      return cb(ack)({ error: '내 메시지만 지울 수 있어요.' });
     q.delMsg.run(m.id);
     io.to('ch:' + m.channel_id).emit('deleted', m.id);
     cb(ack)({ ok: true });
@@ -347,18 +395,51 @@ io.on('connection', socket => {
 
   socket.on('typing', channelId => {
     const id = Number(channelId);
-    if (socket.rooms.has('ch:' + id)) socket.to('ch:' + id).emit('typing', { userId: uid, channelId: id });
+    if (socket.rooms.has('ch:' + id) && access(user(), q.channelById.get(id)).write)
+      socket.to('ch:' + id).emit('typing', { userId: uid, channelId: id });
   });
 
-  socket.on('createChannel', (name, ack) => {
-    const n = String(name ?? '').replace(/[#:]/g, '').replace(/\s+/g, '-').trim().slice(0, 24);
+  // 채널 만들기: { name, private }
+  socket.on('createChannel', (payload, ack) => {
+    const isPrivate = !!payload?.private;
+    const n = String(payload?.name ?? '').replace(/[#:]/g, '').replace(/\s+/g, '-').trim().slice(0, 24);
     if (!n) return cb(ack)({ error: '채널 이름을 입력해 주세요.' });
-    const ex = q.publicByName.get(n);
-    if (ex) return cb(ack)({ id: ex.id });
-    if (q.publicChannels.all().length >= 50) return cb(ack)({ error: '채널은 50개까지 만들 수 있어요.' });
-    const id = Number(q.addChannel.run(n, uid, Date.now(), 'public').lastInsertRowid);
-    io.emit('channels', q.publicChannels.all());
+    const ex = q.groupByName.get(n);
+    if (ex) {
+      if (access(user(), { ...ex, name: n }).read) return cb(ack)({ id: ex.id });
+      return cb(ack)({ error: '이미 있는 채널 이름이에요. 다른 이름을 써 주세요.' });
+    }
+    if (q.dmByName.get(n)) return cb(ack)({ error: '쓸 수 없는 이름이에요.' });
+    if (q.groupCount.get().n >= 100) return cb(ack)({ error: '채널은 100개까지 만들 수 있어요.' });
+    const id = Number(q.addChannel.run(n, uid, Date.now(), isPrivate ? 'private' : 'public').lastInsertRowid);
+    if (isPrivate) q.addMember.run(id, uid);
+    sendChannelsToAll();
     cb(ack)({ id });
+  });
+
+  // 비밀 채널에 사람 초대: { channelId, userIds: [] }
+  socket.on('invite', (payload, ack) => {
+    const ch = q.channelById.get(Number(payload?.channelId));
+    if (!ch || ch.type !== 'private' || !access(user(), ch).read) return cb(ack)({ error: '초대할 수 없는 채널이에요.' });
+    const ids = (Array.isArray(payload?.userIds) ? payload.userIds : []).map(Number).filter(i => q.userById.get(i));
+    const added = ids.filter(i => !q.isMember.get(ch.id, i));
+    if (!added.length) return cb(ack)({ error: '초대할 사람을 골라 주세요.' });
+    for (const i of added) q.addMember.run(ch.id, i);
+    const names = added.map(i => q.userById.get(i).nickname).join(', ');
+    post(ch, uid, 'system', `${user().nickname} 님이 ${names} 님을 초대했어요.`);
+    sendChannelsToAll();
+    cb(ack)({ ok: true });
+  });
+
+  // 비밀 채널 나가기
+  socket.on('leave', (channelId, ack) => {
+    const ch = q.channelById.get(Number(channelId));
+    if (!ch || ch.type !== 'private' || !q.isMember.get(ch.id, uid)) return cb(ack)({ error: '나갈 수 없는 채널이에요.' });
+    post(ch, uid, 'system', `${user().nickname} 님이 나갔어요.`);
+    q.delMember.run(ch.id, uid);
+    socket.leave('ch:' + ch.id);
+    sendChannelsToAll();
+    cb(ack)({ ok: true });
   });
 
   // 1:1 대화 열기 (없으면 만들기)
@@ -367,21 +448,25 @@ io.on('connection', socket => {
     if (!other || other.id === uid) return cb(ack)({ error: '대화할 수 없는 사람이에요.' });
     const [a, b] = [uid, other.id].sort((x, y) => x - y);
     const name = `dm:${a}:${b}`;
-    let ch = db.prepare("SELECT id FROM channels WHERE name = ? AND type = 'dm'").get(name);
+    let ch = q.dmByName.get(name);
     if (!ch) {
       const id = Number(q.addChannel.run(name, uid, Date.now(), 'dm').lastInsertRowid);
       q.addMember.run(id, a); q.addMember.run(id, b);
       ch = { id };
+      sendAllDms();
     }
     sendDms(uid);
     cb(ack)({ id: ch.id });
   });
 
   socket.on('disconnect', () => {
-    const o = online.get(uid);
-    if (o) { o.sockets.delete(socket.id); if (!o.sockets.size) online.delete(uid); }
+    const s = online.get(uid);
+    if (s) { s.delete(socket.id); if (!s.size) online.delete(uid); }
     broadcastOnline();
   });
 });
 
-server.listen(PORT, () => console.log(`채팅 서버 실행 중: http://localhost:${PORT}`));
+server.listen(PORT, () => {
+  console.log(`채팅 서버 실행 중: http://localhost:${PORT}`);
+  console.log(ADMINS.size ? `관리자: ${[...ADMINS].join(', ')}` : '관리자 없음 (ADMIN_USERNAMES 변수로 지정할 수 있어요)');
+});

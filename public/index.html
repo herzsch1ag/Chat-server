@@ -25,6 +25,7 @@
       <label id="nick-wrap" hidden>닉네임<input id="nickname" maxlength="20" placeholder="채팅에 보일 이름"></label>
       <label>비밀번호<input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8자 이상"></label>
       <label id="pw2-wrap" hidden>비밀번호 확인<input id="password2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>
+      <p class="note" id="signup-note" hidden>1:1 대화와 비밀 채널은 운영을 위해 관리자가 볼 수 있어요.</p>
       <p class="err" id="autherr" role="alert"></p>
       <button class="primary" id="authbtn" type="submit">로그인</button>
     </form>
@@ -44,12 +45,18 @@
       <form class="newch" id="newch">
         <input id="chname" maxlength="24" placeholder="새 채널 이름" aria-label="새 채널 이름">
         <button type="submit">추가</button>
+        <label class="lockchk"><input type="checkbox" id="chprivate"> 비밀 채널 (초대한 사람만)</label>
       </form>
     </div>
     <div class="sec">
       <h2>1:1 대화</h2>
       <ul class="chs" id="dms"></ul>
       <p class="hint" id="dm-hint">아래 친구 목록에서 이름을 누르면 1:1 대화가 시작돼요.</p>
+    </div>
+    <div class="sec admin" id="admin-sec" hidden>
+      <h2>관리자 · 모든 1:1 대화 (읽기 전용)</h2>
+      <ul class="chs" id="alldms"></ul>
+      <p class="hint" id="alldms-hint">아직 1:1 대화가 없어요.</p>
     </div>
     <div class="sec">
       <h2 id="ppl-h">친구</h2>
@@ -66,12 +73,15 @@
   <main>
     <header>
       <button class="menu" id="menu" aria-label="채널 목록 열기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <span id="head-av"></span><div><h1 id="title"># 일반</h1><p id="sub"></p></div>
+      <span id="head-av"></span><div class="htxt"><h1 id="title"># 일반</h1><p id="sub"></p></div>
+      <div class="hact" id="hact"></div>
     </header>
     <div class="banner" id="banner"></div>
     <div id="log" aria-live="polite"></div>
     <div class="typing" id="typing"></div>
+    <div class="stk-panel" id="stk-panel" hidden></div>
     <form id="form" class="composer">
+      <button type="button" class="stk-btn" id="stk-btn" aria-label="스티커" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><path d="M8 14.5q4 3.5 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <textarea id="msg" rows="1" placeholder="메시지 입력" title="Enter 전송, Shift+Enter 줄바꿈" aria-label="메시지"></textarea>
       <button class="send" id="send" type="submit" aria-label="보내기" disabled><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 10l14-7-5 15-2.5-6z" fill="currentColor"/></svg></button>
     </form>
@@ -91,6 +101,18 @@
     <div class="pf-actions">
       <button type="button" class="ghost" id="pf-cancel">닫기</button>
       <button type="submit" class="primary" id="pf-save" value="save">저장</button>
+    </div>
+  </form>
+</dialog>
+<!-- 비밀 채널 초대 -->
+<dialog id="invite" aria-labelledby="invite-h">
+  <form method="dialog" id="invite-form">
+    <h2 id="invite-h">친구 초대</h2>
+    <ul class="pick" id="invite-list"></ul>
+    <p class="err" id="invite-err" role="alert"></p>
+    <div class="pf-actions">
+      <button type="button" class="ghost" id="invite-cancel">닫기</button>
+      <button type="submit" class="primary">초대하기</button>
     </div>
   </form>
 </dialog>

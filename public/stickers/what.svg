@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<ellipse cx="100" cy="176" rx="62" ry="9" fill="#000" opacity=".12"/>
+<path d="M100 58q-2-18-14-26 16-2 18 18M101 58q4-22 22-26-4 20-20 26" fill="#5ccf6f" stroke="#3b2f2f" stroke-width="4" stroke-linejoin="round"/>
+<path d="M100 58c44 0 70 30 70 64 0 32-26 50-70 50s-70-18-70-50c0-34 26-64 70-64z" fill="#fff6ea" stroke="#3b2f2f" stroke-width="5"/>
+<path d="M56 84q14-16 34-20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+<ellipse cx="62" cy="128" rx="11" ry="7" fill="#ffb3b3" opacity=".85"/><ellipse cx="138" cy="128" rx="11" ry="7" fill="#ffb3b3" opacity=".85"/>
+<circle cx="78" cy="108" r="7" fill="#3b2f2f"/><circle cx="122" cy="108" r="7" fill="#3b2f2f"/><circle cx="80" cy="105" r="2.2" fill="#fff"/><circle cx="124" cy="105" r="2.2" fill="#fff"/><ellipse cx="100" cy="132" rx="6" ry="8" fill="#c8434f" stroke="#3b2f2f" stroke-width="4"/><text x="164" y="80" font-size="44" font-weight="800" fill="#2f80ed" stroke="#3b2f2f" stroke-width="2" font-family="Arial,sans-serif">?</text>
+<g transform="rotate(-6 46 30)"><rect x="6" y="10" width="62" height="38" rx="19" fill="#2d9cdb" stroke="#3b2f2f" stroke-width="4"/>
+<text x="37.0" y="37" text-anchor="middle" font-size="21" font-weight="800" fill="#fff" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">응?</text></g>
+</svg>

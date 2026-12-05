@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<ellipse cx="100" cy="176" rx="62" ry="9" fill="#000" opacity=".12"/>
+<path d="M100 58q-2-18-14-26 16-2 18 18M101 58q4-22 22-26-4 20-20 26" fill="#5ccf6f" stroke="#3b2f2f" stroke-width="4" stroke-linejoin="round"/>
+<path d="M100 58c44 0 70 30 70 64 0 32-26 50-70 50s-70-18-70-50c0-34 26-64 70-64z" fill="#fff6ea" stroke="#3b2f2f" stroke-width="5"/>
+<path d="M56 84q14-16 34-20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+<ellipse cx="62" cy="128" rx="11" ry="7" fill="#ffb3b3" opacity=".85"/><ellipse cx="138" cy="128" rx="11" ry="7" fill="#ffb3b3" opacity=".85"/>
+<circle cx="78" cy="110" r="7" fill="#3b2f2f"/><circle cx="122" cy="110" r="7" fill="#3b2f2f"/><path d="M66 96l18-6M134 96l-18-6" stroke="#3b2f2f" stroke-width="4.5" stroke-linecap="round"/><path d="M95 130h10" stroke="#3b2f2f" stroke-width="4.5" stroke-linecap="round"/><path d="M150 70q8 12 4 20a7 7 0 0 1-12-6q2-8 8-14z" fill="#6cc3ff" stroke="#3b8fd6" stroke-width="2"/>
+<g transform="rotate(-6 46 30)"><rect x="6" y="10" width="81" height="38" rx="19" fill="#8a94a6" stroke="#3b2f2f" stroke-width="4"/>
+<text x="46.5" y="37" text-anchor="middle" font-size="21" font-weight="800" fill="#fff" font-family="'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif">미안해</text></g>
+</svg>
