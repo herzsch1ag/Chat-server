@@ -83,6 +83,8 @@ if (!db.prepare("SELECT 1 FROM meta WHERE key = 'seeded'").get()) {
 }
 
 const LAST_TEXT = `(SELECT CASE kind WHEN 'sticker' THEN '(스티커)' ELSE text END FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1)`;
+const LAST_COLS = `(SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id, ${LAST_TEXT} AS last_text,
+  (SELECT ts FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1) AS last_ts`;
 const q = {
   userByName: db.prepare('SELECT * FROM users WHERE username = ?'),
   userById: db.prepare('SELECT id, username, nickname, avatar, bio FROM users WHERE id = ?'),
@@ -96,10 +98,10 @@ const q = {
   delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
   purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
   publicChannels: db.prepare("SELECT id FROM channels WHERE type = 'public'"),
-  visibleChannels: db.prepare(`SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels
+  visibleChannels: db.prepare(`SELECT id, COALESCE(title, name) AS name, type, created_by, ${LAST_COLS} FROM channels c
     WHERE type = 'public' OR (type = 'private' AND id IN (SELECT channel_id FROM channel_members WHERE user_id = ?))
     ORDER BY id`),
-  allGroupChannels: db.prepare("SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels WHERE type IN ('public', 'private') ORDER BY id"),
+  allGroupChannels: db.prepare(`SELECT id, COALESCE(title, name) AS name, type, created_by, ${LAST_COLS} FROM channels c WHERE type IN ('public', 'private') ORDER BY id`),
   groupCount: db.prepare("SELECT COUNT(*) AS n FROM channels WHERE type IN ('public', 'private')"),
   channelById: db.prepare('SELECT id, name, type FROM channels WHERE id = ?'),
   channelFull: db.prepare('SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels WHERE id = ?'),
@@ -112,14 +114,14 @@ const q = {
   delMember: db.prepare('DELETE FROM channel_members WHERE channel_id = ? AND user_id = ?'),
   members: db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ?'),
   dmsOf: db.prepare(`SELECT c.id, m2.user_id AS other,
-      (SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id, ${LAST_TEXT} AS last_text
+      ${LAST_COLS}
     FROM channels c
     JOIN channel_members m1 ON m1.channel_id = c.id AND m1.user_id = ?
     JOIN channel_members m2 ON m2.channel_id = c.id AND m2.user_id != ?
     WHERE c.type = 'dm'
     ORDER BY last_id IS NULL, last_id DESC`),
   allDms: db.prepare(`SELECT c.id, MIN(m.user_id) AS a, MAX(m.user_id) AS b,
-      (SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id, ${LAST_TEXT} AS last_text
+      ${LAST_COLS}
     FROM channels c JOIN channel_members m ON m.channel_id = c.id
     WHERE c.type = 'dm' GROUP BY c.id
     ORDER BY last_id IS NULL, last_id DESC`),
@@ -385,8 +387,13 @@ function post(ch, uid, kind, text) {
   const id = Number(q.addMsg.run(ch.id, uid, kind, text, ts).lastInsertRowid);
   q.setRead.run(ch.id, uid, id); // 내가 보낸 메시지는 읽은 것으로
   io.to('ch:' + ch.id).emit('message', { id, channel_id: ch.id, user_id: uid, kind, text, ts });
-  if (ch.type === 'public') io.emit('ping', { channelId: ch.id, userId: uid });
-  else for (const { user_id } of q.members.all(ch.id)) io.to('user:' + user_id).emit('ping', { channelId: ch.id, userId: uid });
+  // 목록에 보일 마지막 메시지 미리보기도 함께 보내요.
+  const ping = { channelId: ch.id, userId: uid, id, ts, text: kind === 'sticker' ? '(스티커)' : text.slice(0, 80) };
+  if (ch.type === 'public') io.emit('ping', ping);
+  else {
+    for (const { user_id } of q.members.all(ch.id)) io.to('user:' + user_id).emit('ping', ping);
+    io.to('admins').emit('last', ping); // 관리자 목록의 미리보기만 새로 고침 (안 읽음 수는 늘리지 않아요)
+  }
   if (ch.type === 'dm') { for (const { user_id } of q.members.all(ch.id)) sendDms(user_id); sendAllDms(); }
 }
 

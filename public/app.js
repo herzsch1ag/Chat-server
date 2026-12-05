@@ -18,6 +18,11 @@ let cur = null, msgs = [], online = [], fresh = new Set(), readonly = false;
 let reads = new Map();   // 지금 대화방: userId -> 마지막으로 읽은 메시지 id
 let unread = {};         // channelId -> 안 읽은 수
 let myRead = {};         // channelId -> 내가 서버에 알린 마지막 읽음
+let tab = 'chats';       // 'friends' | 'chats' | 'tl'
+const lastOf = {};       // channelId -> { id, text, ts } 목록에 보일 마지막 메시지
+const mobile = () => matchMedia('(max-width:760px)').matches;
+// 지금 대화방이 실제로 화면에 보이는지 (휴대폰에서는 목록을 보고 있을 수 있어요)
+const roomVisible = () => view === 'chat' && tab !== 'tl' && !document.hidden && (!mobile() || $('app').classList.contains('inroom'));
 let view = 'chat';       // 'chat' | 'tl'
 const typers = new Map();
 
@@ -30,11 +35,12 @@ const known = id => channels.some(c => c.id === id) || dms.some(d => d.id === id
 function goHome(skip, opts) {
   const home = channels.find(c => c.id !== skip && c.type === 'public' && !c.created_by)
     || channels.find(c => c.id !== skip) || dms.find(d => d.id !== skip);
-  if (home) join(home.id, opts); else showEmpty();
+  if (mobile()) $('app').classList.remove('inroom');
+  if (home) join(home.id, { open: false, ...opts }); else showEmpty();
 }
 function showEmpty() {
   cur = null; msgs = [];
-  $('title').textContent = '대화방이 없어요'; $('sub').textContent = ''; $('head-av').innerHTML = ''; $('hact').innerHTML = '';
+  $('title').textContent = '대화방이 없어요'; $('sub').textContent = ''; $('head-av').innerHTML = ''; $('hmenu-btn').hidden = true; closeMenu();
   $('log').innerHTML = '<p class="empty">아직 대화방이 없어요.<br>왼쪽에서 그룹 채팅을 만들거나, 친구 이름을 눌러 1:1 대화를 시작해 보세요.</p>';
   $('form').hidden = true;
   renderSide();
@@ -122,7 +128,8 @@ $('authform').addEventListener('submit', async e => {
 $('logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   socket?.disconnect(); socket = null; me = null; cur = null; started = false; gotLists = 0; allDms = [];
-  setView('chat');
+  for (const k in lastOf) delete lastOf[k];
+  setView('chat'); setTab('chats'); $('app').classList.remove('inroom');
   $('app').hidden = true; $('auth').hidden = false; setMode('login'); $('username').focus();
 };
 
@@ -130,8 +137,8 @@ $('logout').onclick = async () => {
 function setView(v, userId) {
   view = v;
   $('chat-view').hidden = v !== 'chat'; $('tl-view').hidden = v !== 'tl';
-  $('go-chat').classList.toggle('on', v === 'chat'); $('go-tl').classList.toggle('on', v === 'tl');
-  $('app').classList.remove('open');
+  if (v === 'tl' && tab !== 'tl') markTab('tl');
+  if (v === 'chat' && tab === 'tl') markTab('chats');
   if (v === 'tl') {
     $('tl-dot').hidden = true;
     history.replaceState(null, '', '#timeline');
@@ -141,8 +148,23 @@ function setView(v, userId) {
     updateTitle();
   }
 }
-$('go-chat').onclick = () => setView('chat');
-$('go-tl').onclick = () => setView('tl');
+// 탭: 친구 / 대화 / 타임라인
+function markTab(t) {
+  tab = t; $('app').dataset.tab = t;
+  document.querySelectorAll('.rail .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+}
+function setTab(t) {
+  if (t === 'tl') { if (view !== 'tl' || tab !== 'tl') setView('tl'); else window.Timeline?.show(null); return; }
+  markTab(t);
+  if (view === 'tl') setView('chat');
+  if (mobile()) $('app').classList.remove('inroom');
+  if (!mobile() && cur) { markRead(); }
+}
+document.querySelector('.rail').addEventListener('click', e => {
+  const b = e.target.closest('.tab');
+  if (b) setTab(b.dataset.tab);
+});
+matchMedia('(max-width:760px)').addEventListener('change', () => { markRead(); renderSide(); });
 function updateTitle() { if (view === 'chat') document.title = roomName(curRoom()) || '채팅'; }
 
 // ---------- 채팅 ----------
@@ -150,6 +172,7 @@ const banner = t => { $('banner').textContent = t || ''; };
 
 function startChat(user) {
   me = user; users[me.id] = me;
+  markTab('chats');
   $('auth').hidden = true; $('app').hidden = false;
   $('admin-sec').hidden = !me.isAdmin;
   renderMe();
@@ -171,13 +194,13 @@ function startChat(user) {
     window.Timeline?.refreshNames();
   });
   socket.on('channels', list => {
-    channels = list;
+    channels = list; keepLast(list);
     // 그룹에서 나갔으면 전체 채팅방으로
     if (cur && started && !known(cur)) goHome(cur);
     pickStart(); renderSide(); renderHeader();
   });
-  socket.on('dms', list => { dms = list; pickStart(); renderSide(); renderHeader(); });
-  socket.on('allDms', list => { allDms = list; renderSide(); renderHeader(); });
+  socket.on('dms', list => { dms = list; keepLast(list); pickStart(); renderSide(); renderHeader(); });
+  socket.on('allDms', list => { allDms = list; keepLast(list); renderSide(); renderHeader(); });
   socket.on('groupDeleted', g => {
     delete unread[g.channelId];
     if (g.channelId === cur) {
@@ -196,11 +219,14 @@ function startChat(user) {
     }
     if (view === 'tl') window.Timeline?.reload(g.userId);
   });
+  socket.on('last', p => {
+    if (!lastOf[p.channelId] || lastOf[p.channelId].id < p.id) { lastOf[p.channelId] = { id: p.id, text: p.text, ts: p.ts }; renderSide(); }
+  });
   socket.on('unread', map => { unread = map; if (cur) unread[cur] = 0; renderSide(); });
   socket.on('online', list => { online = list; renderSide(); renderHeader(); });
   socket.on('ping', p => {
-    if (p.userId === me.id) return;
-    if (p.channelId === cur && view === 'chat' && !document.hidden) return;
+    if (!lastOf[p.channelId] || lastOf[p.channelId].id < p.id) lastOf[p.channelId] = { id: p.id, text: p.text, ts: p.ts };
+    if (p.userId === me.id || (p.channelId === cur && roomVisible())) return renderSide();
     unread[p.channelId] = (unread[p.channelId] || 0) + 1;
     renderSide();
   });
@@ -228,29 +254,34 @@ function startChat(user) {
   else $('msg').focus();
 }
 
+function keepLast(list) {
+  // 서버가 보낸 목록이 가장 정확해요 (지워진 메시지도 반영)
+  for (const c of list) { if (c.last_id) lastOf[c.id] = { id: c.last_id, text: c.last_text, ts: c.last_ts }; else delete lastOf[c.id]; }
+}
 let started = false;
 let kickedNote = '';
 let gotLists = 0;
 function pickStart() {
   if (started) return;
   const want = Number(location.hash.slice(1));
-  if (known(want)) { started = true; return join(want, { stay: view === 'tl' }); }
+  if (known(want)) { started = true; return join(want, { stay: view === 'tl', open: true }); }
   if (++gotLists < 2) return; // 그룹 목록과 1:1 목록을 다 받은 뒤에 고르기
   started = true;
   goHome(null, { stay: view === 'tl' });
 }
 
-function join(id, { stay = false } = {}) {
+function join(id, { stay = false, open = true } = {}) {
   if (!id || !socket) return;
   cur = id; msgs = []; fresh.clear(); typers.clear(); reads = new Map();
   $('form').hidden = false;
   unread[id] = 0;
   closeStickers();
   if (!stay && view !== 'chat') setView('chat');
+  if (open && !stay) $('app').classList.add('inroom');
+  closeMenu();
   renderSide(); renderHeader(); renderTyping();
   $('log').innerHTML = '<p class="empty">불러오는 중…</p>';
   if (view === 'chat') history.replaceState(null, '', '#' + id);
-  $('app').classList.remove('open');
   socket.emit('join', id, res => {
     if (res?.error) return banner(res.error);
     if (id !== cur) return;
@@ -271,16 +302,15 @@ function setReadonly(on) {
 
 // 지금 보고 있는 대화방을 읽음으로 표시
 function markRead() {
-  if (!socket || !cur || readonly || view !== 'chat' || document.hidden || !msgs.length) return;
+  if (!socket || !cur || readonly || !roomVisible() || !msgs.length) return;
+  if (unread[cur]) { unread[cur] = 0; renderSide(); }
   const last = msgs.at(-1).id;
   if ((myRead[cur] || 0) >= last) return;
   myRead[cur] = last;
   socket.emit('read', { channelId: cur, lastId: last });
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || view !== 'chat') return;
-  markRead();
-  if (cur) { unread[cur] = 0; renderSide(); }
+  if (roomVisible()) markRead();
 });
 window.addEventListener('focus', markRead);
 
@@ -293,65 +323,135 @@ const badge = id => unread[id] ? `<span class="badge">${unread[id] > 99 ? '99+' 
 
 function renderMe() {
   if (!me) return;
-  $('my-av').innerHTML = avatar(me.id);
+  $('my-av').innerHTML = avatar(me.id, 'rav');
+  $('me-av').innerHTML = avatar(me.id, 'meav');
   $('my-nick').textContent = me.nickname + (me.isAdmin ? ' · 관리자' : '');
   $('my-id').textContent = me.bio || '@' + me.username;
+  $('me-row').dataset.user = me.id;
 }
 
+// 목록 시간: 오늘이면 시각, 어제면 '어제', 그 전이면 날짜
+function fmtShort(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), now = new Date();
+  if (d.toDateString() === now.toDateString()) return fmtTime(ts);
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return '어제';
+  return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}.${d.getDate()}` : `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+}
+const PEOPLE_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.4" fill="#fff"/><circle cx="16.5" cy="9.5" r="2.6" fill="#fff" opacity=".85"/><path d="M2.8 19c.5-3.4 3-5.4 6.2-5.4s5.7 2 6.2 5.4zM15 14.2c2.9-.4 5.6 1.1 6.2 4.8h-4.4c-.2-1.9-.8-3.5-1.8-4.8z" fill="#fff"/></svg>';
+function roomAvatar(c, cls = 'chav') {
+  if (c.type === 'dm') return `<span class="pwrap">${avatar(c.other, cls + ' round')}${isOnline(c.other) ? '<i class="on-dot"></i>' : ''}</span>`;
+  if (c.type === 'public' && !c.created_by) return `<span class="${cls}" style="background:#06c755">${PEOPLE_ICON}</span>`;
+  return `<span class="${cls}" style="background:${colorOf(c.id + 5)}">${esc(c.name.slice(0, 1))}</span>`;
+}
+function chatItem(c, name, sub, extra = '') {
+  const l = lastOf[c.id];
+  return `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}">${roomAvatar(c)}` +
+    `<span class="chn2"><span class="chn">${esc(name)}${extra}</span><small>${esc(l?.text || sub)}</small></span>` +
+    `<span class="chr"><span class="ct">${esc(fmtShort(l?.ts))}</span>${badge(c.id)}</span></button></li>`;
+}
 function renderSide() {
   if (!me) return;
-  $('chs').innerHTML = channels.map(c => {
+  // 대화 목록: 그룹 + 1:1을 최근 메시지 순으로
+  const items = [...channels, ...dms.map(d => ({ type: 'dm', ...d }))]
+    .sort((a, b) => (lastOf[b.id]?.id || 0) - (lastOf[a.id]?.id || 0) || a.id - b.id);
+  $('chats').innerHTML = items.map(c => {
+    if (c.type === 'dm') return chatItem(c, nick(c.other), '대화를 시작해 보세요');
     const grp = c.type === 'private', mine = !grp || c.members?.includes(me.id);
-    const sub = grp ? `${c.members?.length || 0}명${mine ? '' : ' · 관리자 열람'}` : '모두 함께';
-    return `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="chav" style="background:${grp ? colorOf(c.id + 5) : '#06c755'}">${esc(c.name.slice(0, 1))}</span>` +
-      `<span class="chn2"><span class="chn">${esc(c.name)}</span><small>${esc(sub)}</small></span>${badge(c.id)}</button></li>`;
+    return chatItem(c, c.name, grp ? '' : '모두 함께하는 채팅방',
+      grp ? `<span class="cnt">${c.members?.length || 0}</span>${mine ? '' : '<span class="tag">열람</span>'}` : '');
   }).join('');
-  $('dms').innerHTML = dms.map(d =>
-    `<li><button data-ch="${d.id}" class="${d.id === cur ? 'on' : ''}"><span class="pwrap">${avatar(d.other, 'chav round')}${isOnline(d.other) ? '<i class="on-dot"></i>' : ''}</span>` +
-    `<span class="chn2"><span class="chn">${esc(nick(d.other))}</span><small>${esc(d.last_text || '대화를 시작해 보세요')}</small></span>${badge(d.id)}</button></li>`).join('');
-  $('dm-hint').hidden = dms.length > 0;
+  $('chats-hint').hidden = items.length > 0;
   if (me.isAdmin) {
-    $('alldms').innerHTML = allDms.map(d =>
-      `<li><button data-ch="${d.id}" class="${d.id === cur ? 'on' : ''}"><span class="pair">${avatar(d.a, 'chav round sm')}${avatar(d.b, 'chav round sm')}</span>` +
-      `<span class="chn2"><span class="chn">${esc(nick(d.a))} ↔ ${esc(nick(d.b))}</span><small>${esc(d.last_text || '아직 메시지 없음')}</small></span></button></li>`).join('');
+    $('alldms').innerHTML = allDms.map(d => {
+      const l = lastOf[d.id];
+      return `<li><button data-ch="${d.id}" class="${d.id === cur ? 'on' : ''}"><span class="pair">${avatar(d.a, 'chav round sm')}${avatar(d.b, 'chav round sm')}</span>` +
+        `<span class="chn2"><span class="chn">${esc(nick(d.a))} ↔ ${esc(nick(d.b))}</span><small>${esc(l?.text || '아직 메시지 없음')}</small></span>` +
+        `<span class="chr"><span class="ct">${esc(fmtShort(l?.ts))}</span></span></button></li>`;
+    }).join('');
     $('alldms-hint').hidden = allDms.length > 0;
   }
-  const people = Object.values(users).sort((a, b) =>
-    (b.id === me.id) - (a.id === me.id) || isOnline(b.id) - isOnline(a.id) || a.nickname.localeCompare(b.nickname, 'ko'));
-  $('ppl-h').textContent = `친구 · 접속 ${online.length}명`;
+  const total = Object.entries(unread).reduce((n, [k, v]) => {
+    const id = Number(k);
+    return n + (!known(id) || (id === cur && roomVisible()) ? 0 : v);
+  }, 0);
+  $('chats-badge').hidden = !total; $('chats-badge').textContent = total > 99 ? '99+' : total;
+  // 친구 목록
+  const people = Object.values(users).filter(u => u.id !== me.id).sort((a, b) =>
+    isOnline(b.id) - isOnline(a.id) || a.nickname.localeCompare(b.nickname, 'ko'));
+  $('ppl-h').textContent = `친구 ${people.length} · 접속 ${online.filter(o => o.id !== me.id).length}`;
   $('ppl').innerHTML = people.map(u => {
-    const where = online.find(o => o.id === u.id);
-    const sub = u.bio || (u.id === me.id ? '나' : where ? '접속 중' : '');
+    const on = isOnline(u.id);
     return `<li><button data-user="${u.id}" title="${esc(u.nickname)} 프로필">` +
-      `<span class="pwrap">${avatar(u.id, 'pav')}${where ? '<i class="on-dot"></i>' : ''}</span>` +
-      `<span class="pn">${esc(u.nickname)}${u.id === me.id ? ' (나)' : ''}${sub ? `<small>${esc(sub)}</small>` : ''}</span></button></li>`;
-  }).join('');
+      `<span class="pwrap">${avatar(u.id, 'pav')}${on ? '<i class="on-dot"></i>' : ''}</span>` +
+      `<span class="pn">${esc(u.nickname)}${u.bio ? `<small>${esc(u.bio)}</small>` : ''}</span>` +
+      `${on ? '<span class="onl">접속 중</span>' : ''}</button></li>`;
+  }).join('') || '<li class="hint">아직 친구가 없어요. 주소를 알려 주고 가입하라고 해 보세요!</li>';
 }
 
 function renderHeader() {
   const r = curRoom();
   if (!r) return;
-  let acts = '';
-  $('head-av').innerHTML = '';
+  const items = [];
+  $('head-av').innerHTML = r.type === 'admin-dm' ? `<span class="pair">${avatar(r.a, 'chav round sm')}${avatar(r.b, 'chav round sm')}</span>` : roomAvatar(r, 'hav');
   $('title').textContent = roomName(r);
   if (r.type === 'dm') {
-    $('head-av').innerHTML = avatar(r.other, 'hav');
-    $('sub').textContent = isOnline(r.other) ? '접속 중 · 1:1 대화' : '1:1 대화';
+    $('sub').textContent = isOnline(r.other) ? '접속 중' : '1:1 대화';
+    items.push(['card', '프로필 보기'], ['tl', '타임라인 보기']);
   } else if (r.type === 'admin-dm') {
     $('sub').textContent = '관리자 열람 · 읽기 전용';
   } else if (r.type === 'private') {
     const member = r.members?.includes(me.id);
-    $('sub').textContent = `그룹 채팅 · ${r.members?.length || 0}명` + (member ? '' : ' · 관리자 열람');
-    acts = `<button class="hbtn" id="h-invite">초대</button>` + (member ? `<button class="hbtn" id="h-leave">나가기</button>` : '');
+    $('sub').textContent = `멤버 ${r.members?.length || 0}명` + (member ? '' : ' · 관리자 열람');
+    items.push(['members', '멤버 보기'], ['invite', '친구 초대']);
+    if (member) items.push(['leave', '그룹 나가기']);
   } else {
     $('sub').textContent = r.created_by ? `${nick(r.created_by)} 님이 만든 채팅방` : '모두가 함께 있는 전체 채팅방';
   }
-  // 그룹 삭제: 만든 사람 또는 관리자 (전체 채팅방은 관리자만)
-  if ((r.type === 'private' || r.type === 'public') && ((r.created_by != null && r.created_by === me.id) || me.isAdmin)) {
-    acts += `<button class="hbtn danger" id="h-delete">삭제</button>`;
-  }
-  $('hact').innerHTML = acts;
+  // 삭제: 만든 사람 또는 관리자 (전체 채팅방은 관리자만)
+  if ((r.type === 'private' || r.type === 'public') && ((r.created_by != null && r.created_by === me.id) || me.isAdmin))
+    items.push(['delete', r.type === 'public' && !r.created_by ? '전체 채팅방 삭제' : '그룹 삭제', 'danger']);
+  $('hmenu').innerHTML = items.map(([act, label, cls]) => `<button role="menuitem" data-hact="${act}" class="${cls || ''}">${esc(label)}</button>`).join('');
+  $('hmenu-btn').hidden = !items.length;
+  if (!items.length) closeMenu();
   updateTitle();
+}
+function closeMenu() { $('hmenu').hidden = true; $('hmenu-btn').setAttribute('aria-expanded', 'false'); }
+$('hmenu-btn').onclick = e => {
+  e.stopPropagation();
+  const open = $('hmenu').hidden;
+  $('hmenu').hidden = !open; $('hmenu-btn').setAttribute('aria-expanded', String(open));
+  if (open) $('hmenu').querySelector('button')?.focus();
+};
+document.addEventListener('click', e => { if (!e.target.closest('.hmenu-wrap')) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('hmenu').hidden) { closeMenu(); $('hmenu-btn').focus(); } });
+$('hmenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-hact]');
+  if (!b) return;
+  closeMenu();
+  const r = curRoom(), act = b.dataset.hact;
+  if (act === 'card') openCard(r.other);
+  if (act === 'tl') setView('tl', r.other);
+  if (act === 'members') openMembers();
+  if (act === 'invite') openInvite();
+  if (act === 'leave') leaveGroup();
+  if (act === 'delete') deleteGroup();
+});
+$('back-list').onclick = () => { $('app').classList.remove('inroom'); closeStickers(); renderSide(); };
+
+// 그룹 멤버 보기 (이름을 누르면 프로필)
+function openMembers() {
+  const r = curRoom();
+  if (!r?.members) return;
+  const ids = [...r.members].sort((a, b) => (b === r.created_by) - (a === r.created_by) || nick(a).localeCompare(nick(b), 'ko'));
+  $('picker-h').textContent = `멤버 ${ids.length}명`;
+  $('picker-name-wrap').hidden = true; $('picker-all-wrap').hidden = true; $('picker-list').hidden = false;
+  $('picker-list').innerHTML = ids.map(id => `<li><button type="button" class="mem" data-mem="${id}">${avatar(id, 'pav')}<span>${esc(nick(id))}${id === me.id ? ' (나)' : ''}</span>${id === r.created_by ? '<span class="tag">방장</span>' : ''}</button></li>`).join('');
+  $('picker-err').textContent = '';
+  $('picker-ok').hidden = true; $('picker-cancel').textContent = '닫기';
+  pickerSubmit = null;
+  pk.showModal();
 }
 
 // 내 메시지를 읽은 사람 수 (나 빼고)
@@ -434,10 +534,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stk-pa
 
 // ---------- 클릭 ----------
 $('app').addEventListener('click', e => {
-  if (e.target.closest('.menu')) return $('app').classList.toggle('open');
-  if (e.target.closest('#h-invite')) return openInvite();
-  if (e.target.closest('#h-leave')) return leaveGroup();
-  if (e.target.closest('#h-delete')) return deleteGroup();
   if (e.target.closest('#new-group')) return openNewGroup();
   const del = e.target.closest('[data-del]');
   if (del) return socket.emit('delete', Number(del.dataset.del), r => r?.error && banner(r.error));
@@ -445,7 +541,7 @@ $('app').addEventListener('click', e => {
   if (ch) return join(Number(ch.dataset.ch));
   const u = e.target.closest('[data-user]');
   if (u) return openCard(Number(u.dataset.user));
-  if (e.target.closest('#log')) { $('app').classList.remove('open'); closeStickers(); }
+  if (e.target.closest('#log')) closeStickers();
 });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#timeline') { if (view !== 'tl') setView('tl'); return; }
@@ -477,6 +573,7 @@ let pickerSubmit = null;
 function openPicker({ title, okLabel, people, selected = [], nameField = false, everyoneOption = false, onSubmit }) {
   $('picker-h').textContent = title; $('picker-ok').textContent = okLabel;
   $('picker-all-wrap').hidden = !everyoneOption; $('picker-all').checked = false; $('picker-list').hidden = false;
+  $('picker-ok').hidden = false; $('picker-cancel').textContent = '닫기';
   $('picker-name-wrap').hidden = !nameField; $('picker-name').value = '';
   $('picker-list').innerHTML = people.length ? people.map(u =>
     `<li><label><input type="checkbox" value="${u.id}"${selected.includes(u.id) ? ' checked' : ''}>${avatar(u.id, 'pav')}<span>${esc(u.nickname)}</span></label></li>`).join('')
@@ -490,7 +587,11 @@ const othersSorted = (exclude = []) => Object.values(users).filter(u => u.id !==
   .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
 $('picker-cancel').onclick = () => pk.close();
 $('picker-all').addEventListener('change', () => { $('picker-list').hidden = $('picker-all').checked; });
-pk.addEventListener('click', e => { if (e.target === pk) pk.close(); });
+pk.addEventListener('click', e => {
+  if (e.target === pk) return pk.close();
+  const m = e.target.closest('[data-mem]');
+  if (m) { pk.close(); openCard(Number(m.dataset.mem)); }
+});
 $('picker-form').addEventListener('submit', async e => {
   e.preventDefault();
   const ids = [...$('picker-list').querySelectorAll('input:checked')].map(i => Number(i.value));

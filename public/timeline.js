@@ -32,6 +32,7 @@ function show(userId) {
   posts = []; done = false;
   const mine = who === A.me.id;
   $('tl-back').hidden = who == null;
+  $('tl-mine').hidden = who != null;
   $('tl-title').textContent = who == null ? '타임라인' : mine ? '내 타임라인' : `${A.nick(who)}의 타임라인`;
   $('tl-sub').textContent = who == null ? '친구들의 소식' : '';
   document.title = $('tl-title').textContent;
@@ -235,5 +236,6 @@ $('tl-scroll').addEventListener('scroll', () => {
 
 // 누군가 탈퇴하면 글·댓글·좋아요가 바뀌니 처음부터 다시 불러와요.
 const reload = goneId => show(who === goneId ? null : who);
+$('tl-mine').onclick = () => show(A.me.id);
 window.Timeline = { show, onFeed, refreshNames, reload };
 }

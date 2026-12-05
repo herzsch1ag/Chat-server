@@ -32,26 +32,13 @@ button{cursor:pointer}
 .primary:disabled{opacity:.6}
 
 /* ---------- 채팅 레이아웃 ---------- */
-.app{display:grid;grid-template-columns:300px minmax(0,1fr);height:100dvh}
-aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow-y:auto}
-.sec{padding:6px 0 10px}
-.sec h2{font-size:12px;font-weight:500;color:var(--mute);margin:6px 18px 6px}
 .chs{list-style:none;margin:0;padding:0}
-.chs button{width:100%;text-align:left;background:none;border:0;padding:9px 18px;min-height:60px;display:flex;gap:12px;align-items:center}
-.chs button:hover{background:var(--hover)}
-.chs button.on{background:var(--hover);box-shadow:inset 3px 0 var(--green)}
-.chav{width:42px;height:42px;border-radius:15px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700}
 .chn{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .newch{display:flex;gap:6px;padding:8px 18px 0}
 .newch input{flex:1;background:var(--field);border:0;border-radius:8px;padding:9px 12px;font-size:16px}
 .newch button{background:var(--green);color:#fff;border:0;border-radius:8px;padding:0 14px;min-height:42px;font-weight:500}
-.people{list-style:none;margin:0;padding:0 18px;display:grid;gap:10px}
 .pn{display:grid;line-height:1.3}
 .pn small{color:var(--mute);font-size:12px}
-.mebox{margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 18px}
-.me-txt{flex:1;display:grid;line-height:1.25}
-.me-txt small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis}
-.mebox button{background:none;border:1px solid var(--line);border-radius:8px;font-size:13px;padding:0 10px;min-height:34px;white-space:nowrap;color:var(--mute)}
 
 main{height:100dvh;min-width:0}
 .view{display:flex;flex-direction:column;height:100dvh}
@@ -60,7 +47,6 @@ main{height:100dvh;min-width:0}
 header{display:flex;align-items:center;gap:12px;padding:12px clamp(14px,3vw,24px);background:var(--bg);border-bottom:1px solid var(--line)}
 header h1{font-size:17px;margin:0;line-height:1.2}
 header p{margin:0;font-size:12px;color:var(--mute)}
-.menu{display:none;background:none;border:0;width:40px;height:40px;place-items:center;margin-left:-8px}
 
 /* ---------- 대화 ---------- */
 #log{flex:1;overflow-y:auto;padding:14px clamp(12px,3vw,24px) 6px;display:flex;flex-direction:column;gap:4px}
@@ -109,14 +95,6 @@ textarea:focus{outline:0;box-shadow:0 0 0 2px var(--green)}
 .chs .chn{flex:1}
 .badge{flex:none;margin-left:auto;background:var(--green);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;padding:0 6px;display:grid;place-items:center}
 .hint{font-size:12px;color:var(--mute);margin:2px 18px 0}
-.people li button{width:100%;display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:10px;padding:6px 8px;margin:0 -8px;text-align:left;min-height:48px}
-.people li button:hover{background:var(--hover)}
-.pav{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
-.mebox .meopen{border:0;color:var(--ink);font-size:inherit;white-space:normal;min-height:0;padding:4px;}
-.meopen{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;text-align:left;padding:4px;margin:-4px;border-radius:10px}
-.meopen:hover{background:var(--hover)}
-#my-av .av{width:38px;height:38px}
-.hav{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
 #head-av:empty{display:none}
 .avbtn{background:none;border:0;padding:0;border-radius:50%;flex:none}
 .avbtn.gap{visibility:hidden;height:0}
@@ -137,13 +115,7 @@ dialog::backdrop{background:#0007}
 @keyframes pop{from{transform:translateY(6px);opacity:0}}
 .row.new{animation:pop .18s ease-out}
 @media(prefers-reduced-motion:reduce){.row.new{animation:none}}
-@media(max-width:760px){
-.app{grid-template-columns:minmax(0,1fr)}
-aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:translateX(-100%);transition:transform .2s}
-.app.open aside{transform:none;box-shadow:0 0 40px #0004}
-.menu{display:grid}
-.row{max-width:92%}
-.av{width:34px;height:34px;font-size:13px}}
+@media(max-width:760px){.row{max-width:92%}.av{width:34px;height:34px;font-size:13px}}
 
 /* ---------- 관리자 · 비밀 채널 · 스티커 ---------- */
 .lock{vertical-align:-1px;color:var(--mute);margin-left:2px}
@@ -152,15 +124,10 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 .newch{flex-wrap:wrap}
 .lockchk{flex-basis:100%;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);padding:4px 2px 0;cursor:pointer}
 .newch .lockchk input{flex:none;width:18px;height:18px;padding:0;margin:0;background:none;border:0;accent-color:var(--green)}
-.sec.admin{background:light-dark(#fff8e8,#2a2416);border-block:1px solid light-dark(#f3e2b8,#3d3420);margin:4px 0}
-.sec.admin h2{color:#b26a00}
 .pair{display:flex;flex:none}
 .chav.sm{width:30px;height:30px;font-size:12px;border:2px solid var(--side)}
 .pair .chav.sm+.chav.sm{margin-left:-10px}
 .htxt{flex:1}
-.hact{display:flex;gap:6px}
-.hbtn{background:var(--field);border:0;border-radius:8px;padding:0 12px;min-height:36px;font-size:13px;font-weight:500}
-.hbtn:hover{background:var(--line)}
 #title .lock{width:14px;height:14px}
 .watch{align-self:center;font-size:12px;color:light-dark(#1f2d44,#aab3bf);background:#ffffff59;border-radius:8px;padding:4px 10px;margin:4px 0 6px;text-align:center}
 .sys{align-self:center;font-size:12px;color:#fff;background:#0000002e;border-radius:99px;padding:3px 12px;margin:8px 0}
@@ -184,17 +151,9 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 .pick label{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:10px;cursor:pointer;min-height:48px}
 .pick label:hover{background:var(--hover)}
 .pick input{width:20px;height:20px;accent-color:var(--green);flex:none}
-@media(max-width:760px){.stk{width:120px;height:120px}.hbtn{padding:0 10px}}
+@media(max-width:760px){.stk{width:120px;height:120px}}
 
 /* ---------- 위쪽 탭 · 그룹 채팅 ---------- */
-.toptabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:14px 14px 6px;position:sticky;top:0;background:var(--side);z-index:1}
-.toptabs button{position:relative;border:0;background:var(--field);border-radius:10px;min-height:42px;font-weight:500;color:var(--mute)}
-.toptabs button.on{background:var(--green);color:#fff;font-weight:700}
-.newdot{position:absolute;top:8px;right:14px;width:8px;height:8px;border-radius:50%;background:#ff4d4f}
-.sec-h{display:flex;align-items:center;justify-content:space-between;padding-right:14px}
-.sec-h h2{margin-bottom:6px}
-.mini{border:0;background:none;color:var(--green);font-weight:700;font-size:13px;padding:6px 8px;border-radius:8px}
-.mini:hover{background:var(--hover)}
 .back{background:none;border:0;width:40px;height:40px;display:grid;place-items:center;margin-left:-8px;border-radius:50%}
 .back:hover{background:var(--hover)}
 
@@ -261,8 +220,6 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 #feed{display:grid;gap:12px}
 #compose .err:empty{display:none}
 .p-cform .primary.small{padding:0 14px}
-.hbtn.danger{color:#e5484d}
-.hbtn.danger:hover{background:#fde8e8}
 
 /* 회원 탈퇴 */
 .linkbtn{border:0;background:none;color:var(--mute);font-size:12px;text-decoration:underline;padding:6px;margin-top:2px;cursor:pointer}
@@ -280,3 +237,118 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 .everyone small{grid-column:2;color:var(--mute);font-size:12px}
 .everyone[hidden],.pick[hidden],#form[hidden]{display:none}
 .card-btns .kick{grid-column:1/-1;min-height:40px}
+
+/* ================= 레이아웃: 메뉴 줄 | 목록 | 화면 ================= */
+:root{--rail:light-dark(#f4f5f7,#101317);--railink:light-dark(#9aa1ab,#6f7782)}
+.app{display:grid;grid-template-columns:76px 320px minmax(0,1fr);height:100dvh}
+.app[data-tab="tl"]{grid-template-columns:76px minmax(0,1fr)}
+.app[data-tab="tl"] .list{display:none}
+/* 메뉴 줄 */
+.rail{background:var(--rail);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 16px}
+.rail .tab{position:relative;width:60px;min-height:60px;border:0;background:none;border-radius:14px;display:grid;justify-items:center;align-content:center;gap:3px;color:var(--railink);font-size:11px;font-weight:500}
+@media(hover:hover){.rail .tab:hover{background:var(--hover);color:var(--ink)}}
+.rail .tab.on{color:var(--green)}
+.rail .tab.on svg{stroke-width:2.2}
+.rail .tab.on span{font-weight:700}
+.tab-badge{position:absolute;top:4px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#ff4d4f;color:#fff;font-size:10px;font-style:normal;font-weight:700;display:grid;place-items:center;line-height:1}
+.newdot{position:absolute;top:8px;right:14px;width:8px;height:8px;border-radius:50%;background:#ff4d4f}
+.rail-me{margin-top:auto;border:0;background:none;padding:3px;border-radius:50%}
+.rail-me:hover{box-shadow:0 0 0 3px var(--line)}
+.rav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+/* 목록 */
+.list{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.pane{display:flex;flex-direction:column;min-height:0;flex:1}
+.app:not([data-tab="friends"]) #pane-friends,.app:not([data-tab="chats"]) #pane-chats{display:none}
+.pane-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:20px 18px 12px}
+.pane-h h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.pane-body{flex:1;overflow-y:auto;padding-bottom:16px}
+.pill{display:inline-flex;align-items:center;gap:5px;border:0;border-radius:99px;background:var(--green);color:#fff;font-size:13px;font-weight:700;padding:0 14px;min-height:34px}
+.pill:hover{background:var(--green-d)}
+.ghost-pill{background:var(--field);color:var(--mute);font-weight:500}
+.ghost-pill:hover{background:var(--line);color:var(--ink)}
+.sub-h{font-size:12px;font-weight:500;color:var(--mute);margin:14px 18px 6px}
+/* 내 프로필 줄 */
+.me-row{display:flex;align-items:center;gap:14px;width:calc(100% - 20px);margin:0 10px;padding:10px 8px;border:0;background:none;border-radius:14px;text-align:left}
+.me-row:hover{background:var(--hover)}
+.meav{width:58px;height:58px;border-radius:22px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:22px}
+.meav.img{border-radius:22px}
+.me-txt{flex:1;display:grid;line-height:1.3}
+.me-txt strong{font-size:17px}
+.me-txt small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 친구 목록 */
+.people{list-style:none;margin:0;padding:0 10px}
+.people li button{width:100%;display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:12px;padding:8px;text-align:left;min-height:56px}
+.people li button:hover{background:var(--hover)}
+.pav{width:44px;height:44px;border-radius:17px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px}
+.pn{flex:1}
+.pn small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.onl{font-size:11px;color:var(--green);font-weight:700;flex:none}
+.people .hint{margin:8px}
+/* 대화 목록 */
+.chs button{width:100%;text-align:left;background:none;border:0;padding:10px 18px;min-height:70px;display:flex;gap:12px;align-items:center}
+.chs button:hover{background:var(--hover)}
+.chs button.on{background:light-dark(#eef9f2,#1b2a21)}
+.chav{width:48px;height:48px;border-radius:18px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px}
+.chav.round{border-radius:50%}
+.chn{display:flex;align-items:center;gap:5px;font-weight:700;font-size:15px}
+.cnt{color:var(--mute);font-weight:500;font-size:13px}
+.chn2 small{font-size:13px;margin-top:2px}
+.chr{flex:none;display:grid;justify-items:end;gap:5px;align-self:stretch;align-content:center}
+.ct{font-size:11px;color:var(--mute);white-space:nowrap;min-height:1em}
+.badge{margin-left:0}
+.on-dot{border-color:var(--side)}
+.admin{margin:14px 10px 0;border-radius:14px;background:light-dark(#fff8e8,#2a2416);padding:2px 0 6px;overflow:hidden}
+.admin .sub-h{color:#b26a00;margin-left:12px}
+.admin .chs button{padding:8px 12px;min-height:60px}
+.admin .hint{margin:4px 12px 8px}
+.hint{margin:8px 18px}
+/* 대화 화면 머리 */
+header{min-height:64px;padding:10px clamp(12px,2.4vw,22px);gap:12px}
+header h1{font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.htxt{flex:1;display:grid;line-height:1.3}
+.hav{width:40px;height:40px;border-radius:15px;font-size:15px}
+.hav.round{border-radius:50%}
+#head-av{display:grid}
+#head-av .pwrap{display:grid}
+#back-list{display:none}
+.iconbtn{width:40px;height:40px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
+.iconbtn:hover,.iconbtn[aria-expanded="true"]{background:var(--hover)}
+.hmenu-wrap{position:relative}
+.hmenu{position:absolute;right:0;top:46px;z-index:10;min-width:180px;background:var(--bg);border-radius:14px;box-shadow:0 10px 32px #0000002e,0 0 0 1px var(--line);padding:6px;display:grid}
+.hmenu button{border:0;background:none;text-align:left;padding:11px 14px;border-radius:9px;font-size:14px}
+.hmenu button:hover,.hmenu button:focus-visible{background:var(--hover);outline:0}
+.hmenu .danger{color:#e5484d}
+.tag{color:#b26a00;background:light-dark(#fff1d6,#3a2d14)}
+.mem{width:100%;display:flex;align-items:center;gap:12px;border:0;background:none;padding:6px 8px;border-radius:10px;min-height:52px;text-align:left}
+.mem:hover{background:var(--hover)}
+.mem span:nth-child(2){flex:1}
+#picker-ok[hidden]{display:none}
+#picker-form .pf-actions:has(#picker-ok[hidden]){grid-template-columns:1fr}
+/* 타임라인 머리 */
+#tl-view header{background:var(--bg)}
+.tl-col{padding-top:20px}
+
+/* ================= 휴대폰: 아래 탭 + 화면 전환 ================= */
+@media(max-width:760px){
+.app,.app[data-tab="tl"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.rail{grid-row:2;flex-direction:row;justify-content:space-around;padding:4px 8px max(4px,env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);background:var(--bg)}
+.rail .tab{flex:1;max-width:120px;min-height:54px;width:auto}
+.rail-me{display:none}
+.list{grid-row:1;border-right:0}
+main{grid-row:1;height:auto;min-height:0;display:none}
+.view{height:100%}
+.app[data-tab="tl"] main{display:block}
+/* 대화방을 열면 목록 위를 꽉 채워요 */
+.app.inroom:not([data-tab="tl"]) main{display:block;position:fixed;inset:0;z-index:20;height:100dvh}
+.app.inroom:not([data-tab="tl"]) .view{height:100dvh}
+#back-list{display:grid;margin-left:-8px}
+.pane-h{padding:16px 16px 10px}
+.pane-h h2{font-size:20px}
+.chs button{padding:10px 16px}
+.tab-badge{right:calc(50% - 26px)}
+.newdot{right:calc(50% - 22px)}
+}
+
+.hav{display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.hav svg{width:22px;height:22px}
+#tl-mine[hidden]{display:none}
