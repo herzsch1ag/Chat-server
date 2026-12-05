@@ -98,7 +98,7 @@ function join(id) {
 
 function renderChannels() {
   $('chs').innerHTML = channels.map(c =>
-    `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="hash">#</span>${esc(c.name)}</button></li>`).join('');
+    `<li><button data-ch="${c.id}" class="${c.id === cur ? 'on' : ''}"><span class="chav" style="background:${colorOf(c.id + 3)}">${esc(c.name.slice(0, 1))}</span><span class="chn">${esc(c.name)}</span></button></li>`).join('');
   const c = channels.find(c => c.id === cur);
   $('title').textContent = '# ' + (c?.name || '');
   $('sub').textContent = c && !c.created_by ? '모두가 함께 쓰는 기본 채널' : '';
@@ -108,7 +108,7 @@ function renderLog(jump) {
   const log = $('log');
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
   if (!msgs.length) {
-    log.innerHTML = `<div class="empty"><svg width="72" height="60" viewBox="0 0 72 60"><rect x="4" y="6" width="44" height="30" rx="12" fill="var(--line)"/><rect x="24" y="22" width="44" height="30" rx="12" fill="#ff5a4e"/><circle cx="38" cy="37" r="2.4" fill="#fff"/><circle cx="46" cy="37" r="2.4" fill="#fff"/><circle cx="54" cy="37" r="2.4" fill="#fff"/></svg>아직 메시지가 없어요.<br>첫 인사를 남겨 보세요!</div>`;
+    log.innerHTML = `<div class="empty"><svg width="72" height="60" viewBox="0 0 72 60"><rect x="4" y="6" width="44" height="30" rx="12" fill="var(--line)"/><rect x="24" y="22" width="44" height="30" rx="12" fill="#06c755"/><circle cx="38" cy="37" r="2.4" fill="#fff"/><circle cx="46" cy="37" r="2.4" fill="#fff"/><circle cx="54" cy="37" r="2.4" fill="#fff"/></svg>아직 메시지가 없어요.<br>첫 인사를 남겨 보세요!</div>`;
     return;
   }
   let html = '', lastDay = '', lastBy = null, lastTs = 0;
@@ -116,11 +116,12 @@ function renderLog(jump) {
     const d = dayKey(m.ts);
     if (d !== lastDay) { html += `<div class="day">${esc(fmtDay(m.ts))}</div>`; lastDay = d; lastBy = null; }
     const mine = m.user_id === me.id, cont = m.user_id === lastBy && m.ts - lastTs < 5 * 60e3;
-    html += `<div class="row${mine ? ' me' : ''}${fresh.has(m.id) ? ' new' : ''}">` +
+    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${fresh.has(m.id) ? ' new' : ''}">` +
       (mine ? '' : `<div class="av${cont ? ' gap' : ''}" style="background:${colorOf(m.user_id)}">${esc(m.nickname.slice(0, 1))}</div>`) +
       `<div class="col">${!mine && !cont ? `<div class="who">${esc(m.nickname)}</div>` : ''}` +
-      `<div class="line"><div class="b">${esc(m.text)}</div><span class="t">${esc(fmtTime(m.ts))}</span>` +
+      `<div class="line"><div class="b">${esc(m.text)}</div><span class="meta">` +
       (mine ? `<button class="del" data-del="${m.id}" aria-label="메시지 삭제">삭제</button>` : '') +
+      `<span class="t">${esc(fmtTime(m.ts))}</span></span>` +
       `</div></div></div>`;
     lastBy = m.user_id; lastTs = m.ts;
   }
@@ -133,7 +134,7 @@ function renderPeople() {
   $('ppl-h').textContent = `지금 접속 중 · ${online.length}명`;
   $('ppl').innerHTML = online.map(p => {
     const ch = channels.find(c => c.id === p.channel);
-    return `<li><span class="dot"></span><span>${esc(p.nickname)}${p.id === me?.id ? ' (나)' : ''}${ch ? ` <small>#${esc(ch.name)}</small>` : ''}</span></li>`;
+    return `<li><span class="pav" style="background:${colorOf(p.id)}">${esc(p.nickname.slice(0, 1))}<i></i></span><span class="pn">${esc(p.nickname)}${p.id === me?.id ? ' (나)' : ''}${ch ? `<small>#${esc(ch.name)}에 있어요</small>` : ''}</span></li>`;
   }).join('');
 }
 
