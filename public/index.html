@@ -47,19 +47,26 @@
       </form>
     </div>
     <div class="sec">
-      <h2 id="ppl-h">지금 접속 중</h2>
+      <h2>1:1 대화</h2>
+      <ul class="chs" id="dms"></ul>
+      <p class="hint" id="dm-hint">아래 친구 목록에서 이름을 누르면 1:1 대화가 시작돼요.</p>
+    </div>
+    <div class="sec">
+      <h2 id="ppl-h">친구</h2>
       <ul class="people" id="ppl"></ul>
     </div>
     <div class="mebox">
-      <div class="av" id="my-av"></div>
-      <div class="me-txt"><strong id="my-nick"></strong><small id="my-id"></small></div>
+      <button class="meopen" id="profile-open" aria-label="내 프로필 편집">
+        <span id="my-av"></span>
+        <span class="me-txt"><strong id="my-nick"></strong><small id="my-id"></small></span>
+      </button>
       <button id="logout">로그아웃</button>
     </div>
   </aside>
   <main>
     <header>
       <button class="menu" id="menu" aria-label="채널 목록 열기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <div><h1 id="title"># 일반</h1><p id="sub"></p></div>
+      <span id="head-av"></span><div><h1 id="title"># 일반</h1><p id="sub"></p></div>
     </header>
     <div class="banner" id="banner"></div>
     <div id="log" aria-live="polite"></div>
@@ -70,6 +77,23 @@
     </form>
   </main>
 </div>
+<!-- 프로필 편집 -->
+<dialog id="profile" aria-labelledby="profile-h">
+  <form method="dialog" id="profile-form">
+    <h2 id="profile-h">내 프로필</h2>
+    <div class="pf-av" id="pf-av"></div>
+    <div class="pf-btns">
+      <label class="ghost">사진 바꾸기<input type="file" id="pf-file" accept="image/*" hidden></label>
+      <button type="button" class="ghost" id="pf-remove">사진 지우기</button>
+    </div>
+    <label class="pf-field">닉네임<input id="pf-nick" maxlength="20"></label>
+    <p class="err" id="pf-err" role="alert"></p>
+    <div class="pf-actions">
+      <button type="button" class="ghost" id="pf-cancel">닫기</button>
+      <button type="submit" class="primary" id="pf-save" value="save">저장</button>
+    </div>
+  </form>
+</dialog>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/app.js"></script>
 </body>

@@ -49,13 +49,9 @@ aside .brand{padding:18px 18px 14px}
 .newch input{flex:1;background:var(--field);border:0;border-radius:8px;padding:9px 12px;font-size:16px}
 .newch button{background:var(--green);color:#fff;border:0;border-radius:8px;padding:0 14px;min-height:42px;font-weight:500}
 .people{list-style:none;margin:0;padding:0 18px;display:grid;gap:10px}
-.people li{display:flex;align-items:center;gap:12px}
-.pav{position:relative;width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
-.pav i{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--green);border:2px solid var(--side)}
 .pn{display:grid;line-height:1.3}
 .pn small{color:var(--mute);font-size:12px}
 .mebox{margin-top:auto;display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 18px}
-.mebox .av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700}
 .me-txt{flex:1;display:grid;line-height:1.25}
 .me-txt small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .mebox button{background:none;border:1px solid var(--line);border-radius:8px;font-size:13px;padding:0 10px;min-height:34px;white-space:nowrap;color:var(--mute)}
@@ -103,6 +99,41 @@ textarea:focus{outline:0;box-shadow:0 0 0 2px var(--green)}
 .send:not(:disabled):hover{background:var(--hover)}
 .banner{background:#fff3cd;color:#5c4400;font-size:13px;padding:7px clamp(14px,3vw,24px)}
 .banner:empty{display:none}
+/* ---------- 읽음 · 프로필 · 1:1 ---------- */
+.img{background-size:cover;background-position:center;background-color:var(--line)}
+.chav.round{border-radius:50%}
+.pwrap{position:relative;flex:none;display:grid}
+.on-dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:var(--green);border:2px solid var(--side)}
+.chn2{flex:1;display:grid;line-height:1.3;text-align:left}
+.chn2 small{color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chs .chn{flex:1}
+.badge{flex:none;margin-left:auto;background:var(--green);color:#fff;font-size:11px;font-weight:700;min-width:20px;height:20px;border-radius:10px;padding:0 6px;display:grid;place-items:center}
+.hint{font-size:12px;color:var(--mute);margin:2px 18px 0}
+.people li button{width:100%;display:flex;align-items:center;gap:12px;background:none;border:0;border-radius:10px;padding:6px 8px;margin:0 -8px;text-align:left;min-height:48px}
+.people li button:hover{background:var(--hover)}
+.pav{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px}
+.mebox .meopen{border:0;color:var(--ink);font-size:inherit;white-space:normal;min-height:0;padding:4px;}
+.meopen{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;text-align:left;padding:4px;margin:-4px;border-radius:10px}
+.meopen:hover{background:var(--hover)}
+#my-av .av{width:38px;height:38px}
+.hav{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700}
+#head-av:empty{display:none}
+.avbtn{background:none;border:0;padding:0;border-radius:50%;flex:none}
+.avbtn.gap{visibility:hidden;height:0}
+.rd{font-size:11px;color:light-dark(#0b7a3a,#7ee2a8);font-weight:700;white-space:nowrap}
+dialog{border:0;border-radius:18px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0005}
+dialog::backdrop{background:#0007}
+#profile-form{display:grid;gap:14px;padding:24px;justify-items:center}
+#profile-form h2{margin:0;font-size:18px}
+.big{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:44px}
+.pf-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.ghost{background:var(--field);border:0;border-radius:8px;padding:0 14px;min-height:40px;display:inline-grid;place-items:center;cursor:pointer;font-size:14px}
+.pf-field{display:grid;gap:6px;font-size:13px;color:var(--mute);width:100%}
+.pf-field input{border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;font-size:16px;color:var(--ink)}
+.pf-field input:focus{outline:0;border-bottom:2px solid var(--green)}
+.pf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.pf-actions .primary{min-height:44px}
+#profile .err{width:100%;text-align:center}
 @keyframes pop{from{transform:translateY(6px);opacity:0}}
 .row.new{animation:pop .18s ease-out}
 @media(prefers-reduced-motion:reduce){.row.new{animation:none}}
