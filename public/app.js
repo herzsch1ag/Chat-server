@@ -26,6 +26,19 @@ fetch('/stickers/stickers.json').then(r => r.json()).then(l => { stickers = l; r
 const nick = id => users[id]?.nickname || '알 수 없음';
 const isOnline = id => online.some(o => o.id === id);
 const known = id => channels.some(c => c.id === id) || dms.some(d => d.id === id) || allDms.some(d => d.id === id);
+// 보던 방이 사라졌을 때: 전체 채팅방 → 다른 그룹 → 1:1 대화 → 아무것도 없으면 빈 화면
+function goHome(skip, opts) {
+  const home = channels.find(c => c.id !== skip && c.type === 'public' && !c.created_by)
+    || channels.find(c => c.id !== skip) || dms.find(d => d.id !== skip);
+  if (home) join(home.id, opts); else showEmpty();
+}
+function showEmpty() {
+  cur = null; msgs = [];
+  $('title').textContent = '대화방이 없어요'; $('sub').textContent = ''; $('head-av').innerHTML = ''; $('hact').innerHTML = '';
+  $('log').innerHTML = '<p class="empty">아직 대화방이 없어요.<br>왼쪽에서 그룹 채팅을 만들거나, 친구 이름을 눌러 1:1 대화를 시작해 보세요.</p>';
+  $('form').hidden = true;
+  renderSide();
+}
 // 프로필 사진(있으면) 또는 이름 첫 글자 동그라미
 function avatar(id, cls = 'av') {
   const u = users[id];
@@ -108,7 +121,7 @@ $('authform').addEventListener('submit', async e => {
 
 $('logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
-  socket?.disconnect(); socket = null; me = null; cur = null; started = false; allDms = [];
+  socket?.disconnect(); socket = null; me = null; cur = null; started = false; gotLists = 0; allDms = [];
   setView('chat');
   $('app').hidden = true; $('auth').hidden = false; setMode('login'); $('username').focus();
 };
@@ -142,7 +155,11 @@ function startChat(user) {
   renderMe();
   socket = io();
   socket.on('connect', () => { banner(''); if (cur) join(cur); });
-  socket.on('disconnect', reason => { if (reason !== 'io client disconnect') banner('연결이 끊겼어요. 다시 연결하는 중…'); });
+  socket.on('kicked', k => { kickedNote = `관리자(${k.by})가 계정을 강퇴했어요.`; });
+  socket.on('disconnect', reason => {
+    if (kickedNote) { const n = kickedNote; kickedNote = ''; return $('logout').onclick().then(() => { $('autherr').textContent = n; }); }
+    if (reason !== 'io client disconnect') banner('연결이 끊겼어요. 다시 연결하는 중…');
+  });
   socket.on('connect_error', err => {
     if (err.message === 'unauthorized') { socket.disconnect(); $('logout').onclick(); }
     else banner('서버에 연결할 수 없어요. 다시 시도하는 중…');
@@ -156,7 +173,7 @@ function startChat(user) {
   socket.on('channels', list => {
     channels = list;
     // 그룹에서 나갔으면 전체 채팅방으로
-    if (cur && started && !known(cur)) join(channels[0]?.id);
+    if (cur && started && !known(cur)) goHome(cur);
     pickStart(); renderSide(); renderHeader();
   });
   socket.on('dms', list => { dms = list; pickStart(); renderSide(); renderHeader(); });
@@ -164,9 +181,8 @@ function startChat(user) {
   socket.on('groupDeleted', g => {
     delete unread[g.channelId];
     if (g.channelId === cur) {
-      banner(`'${g.name}' 그룹 채팅이 삭제됐어요.`);
-      const home = channels.find(c => c.id !== g.channelId && !c.created_by) || channels.find(c => c.id !== g.channelId);
-      if (home) join(home.id);
+      banner(`'${g.name}' 채팅방이 삭제됐어요.`);
+      goHome(g.channelId);
     }
   });
   // 누군가 탈퇴: 그 사람 메시지를 화면에서 빼고, 보고 있던 1:1 대화가 사라졌으면 전체 채팅방으로
@@ -174,8 +190,7 @@ function startChat(user) {
     for (const id of g.dms || []) delete unread[id];
     if (cur && (g.dms || []).includes(cur)) {
       banner(`상대가 탈퇴해서 1:1 대화가 사라졌어요.`);
-      const home = channels.find(c => !c.created_by) || channels[0];
-      if (home) join(home.id, { stay: view === 'tl' });
+      goHome(cur, { stay: view === 'tl' });
     } else if (cur) {
       msgs = msgs.filter(m => m.user_id !== g.userId); reads.delete(g.userId); renderLog();
     }
@@ -214,16 +229,21 @@ function startChat(user) {
 }
 
 let started = false;
+let kickedNote = '';
+let gotLists = 0;
 function pickStart() {
-  if (started || !channels.length) return;
-  started = true;
+  if (started) return;
   const want = Number(location.hash.slice(1));
-  join(known(want) ? want : channels[0].id, { stay: view === 'tl' });
+  if (known(want)) { started = true; return join(want, { stay: view === 'tl' }); }
+  if (++gotLists < 2) return; // 그룹 목록과 1:1 목록을 다 받은 뒤에 고르기
+  started = true;
+  goHome(null, { stay: view === 'tl' });
 }
 
 function join(id, { stay = false } = {}) {
   if (!id || !socket) return;
   cur = id; msgs = []; fresh.clear(); typers.clear(); reads = new Map();
+  $('form').hidden = false;
   unread[id] = 0;
   closeStickers();
   if (!stay && view !== 'chat') setView('chat');
@@ -326,8 +346,8 @@ function renderHeader() {
   } else {
     $('sub').textContent = r.created_by ? `${nick(r.created_by)} 님이 만든 채팅방` : '모두가 함께 있는 전체 채팅방';
   }
-  // 그룹 삭제: 만든 사람 또는 관리자 (전체 채팅방은 지울 수 없음)
-  if ((r.type === 'private' || r.type === 'public') && r.created_by != null && (r.created_by === me.id || me.isAdmin)) {
+  // 그룹 삭제: 만든 사람 또는 관리자 (전체 채팅방은 관리자만)
+  if ((r.type === 'private' || r.type === 'public') && ((r.created_by != null && r.created_by === me.id) || me.isAdmin)) {
     acts += `<button class="hbtn danger" id="h-delete">삭제</button>`;
   }
   $('hact').innerHTML = acts;
@@ -436,7 +456,11 @@ window.addEventListener('hashchange', () => {
 function deleteGroup() {
   const r = curRoom();
   if (!r) return;
-  if (!window.confirm(`'${r.name}' 그룹 채팅을 삭제할까요?\n모든 메시지가 함께 지워지고 되돌릴 수 없어요.`)) return;
+  const everyone = r.type === 'public' && !r.created_by;
+  const msg = everyone
+    ? `'${r.name}' 전체 채팅방을 삭제할까요?\n모든 사람의 메시지가 함께 지워지고 되돌릴 수 없어요.\n(그룹 만들기에서 '전체 채팅방'을 골라 다시 만들 수 있어요)`
+    : `'${r.name}' 그룹 채팅을 삭제할까요?\n모든 메시지가 함께 지워지고 되돌릴 수 없어요.`;
+  if (!window.confirm(msg)) return;
   socket.emit('deleteGroup', r.id, res => { if (res?.error) banner(res.error); });
 }
 
@@ -444,14 +468,15 @@ function leaveGroup() {
   const r = curRoom();
   if (!r || r.type !== 'private') return;
   if (!window.confirm(`'${r.name}' 그룹 채팅에서 나갈까요? 다시 들어오려면 초대를 받아야 해요.`)) return;
-  socket.emit('leave', r.id, res => { if (res?.error) banner(res.error); else join(channels.find(c => c.type === 'public')?.id); });
+  socket.emit('leave', r.id, res => { if (res?.error) banner(res.error); else goHome(r.id); });
 }
 
 // ---------- 친구 고르기 창 (그룹 만들기 · 초대 · 일부 공개) ----------
 const pk = $('picker');
 let pickerSubmit = null;
-function openPicker({ title, okLabel, people, selected = [], nameField = false, onSubmit }) {
+function openPicker({ title, okLabel, people, selected = [], nameField = false, everyoneOption = false, onSubmit }) {
   $('picker-h').textContent = title; $('picker-ok').textContent = okLabel;
+  $('picker-all-wrap').hidden = !everyoneOption; $('picker-all').checked = false; $('picker-list').hidden = false;
   $('picker-name-wrap').hidden = !nameField; $('picker-name').value = '';
   $('picker-list').innerHTML = people.length ? people.map(u =>
     `<li><label><input type="checkbox" value="${u.id}"${selected.includes(u.id) ? ' checked' : ''}>${avatar(u.id, 'pav')}<span>${esc(u.nickname)}</span></label></li>`).join('')
@@ -464,22 +489,23 @@ function openPicker({ title, okLabel, people, selected = [], nameField = false, 
 const othersSorted = (exclude = []) => Object.values(users).filter(u => u.id !== me.id && !exclude.includes(u.id))
   .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
 $('picker-cancel').onclick = () => pk.close();
+$('picker-all').addEventListener('change', () => { $('picker-list').hidden = $('picker-all').checked; });
 pk.addEventListener('click', e => { if (e.target === pk) pk.close(); });
 $('picker-form').addEventListener('submit', async e => {
   e.preventDefault();
   const ids = [...$('picker-list').querySelectorAll('input:checked')].map(i => Number(i.value));
-  try { await pickerSubmit(ids, $('picker-name').value.trim()); pk.close(); }
+  try { await pickerSubmit(ids, $('picker-name').value.trim(), $('picker-all').checked); pk.close(); }
   catch (err) { $('picker-err').textContent = err.message; }
 });
 const emitP = (ev, data) => new Promise((res, rej) => socket.emit(ev, data, r => (r?.error ? rej(new Error(r.error)) : res(r))));
 
 function openNewGroup() {
   openPicker({
-    title: '그룹 채팅 만들기', okLabel: '만들기', nameField: true, people: othersSorted(),
-    onSubmit: async (members, name) => {
+    title: '그룹 채팅 만들기', okLabel: '만들기', nameField: true, people: othersSorted(), everyoneOption: me.isAdmin,
+    onSubmit: async (members, name, everyone) => {
       if (!name) throw new Error('그룹 이름을 입력해 주세요.');
-      if (!members.length) throw new Error('함께할 친구를 한 명 이상 골라 주세요.');
-      const r = await emitP('createGroup', { name, members });
+      if (!everyone && !members.length) throw new Error('함께할 친구를 한 명 이상 골라 주세요.');
+      const r = await emitP('createGroup', { name, members, everyone });
       setTimeout(() => join(r.id), 50);
     },
   });
@@ -507,7 +533,8 @@ function openCard(id) {
   $('card-bio').textContent = u.bio || (isOnline(id) ? '접속 중' : '');
   $('card-btns').innerHTML = mine
     ? `<button class="primary" data-act="edit">프로필 편집</button><button class="ghost" data-act="tl">내 타임라인</button>`
-    : `<button class="primary" data-act="dm">1:1 대화</button><button class="ghost" data-act="tl">타임라인</button>`;
+    : `<button class="primary" data-act="dm">1:1 대화</button><button class="ghost" data-act="tl">타임라인</button>` +
+      (me.isAdmin ? `<button class="ghost kick" data-act="kick">강퇴</button>` : '');
   $('card-btns').dataset.user = id;
   card.showModal();
 }
@@ -519,7 +546,14 @@ $('card-btns').addEventListener('click', e => {
   if (b.dataset.act === 'dm') openDM(id);
   if (b.dataset.act === 'tl') setView('tl', id);
   if (b.dataset.act === 'edit') openProfile();
+  if (b.dataset.act === 'kick') kickUser(id);
 });
+async function kickUser(id) {
+  const name = nick(id);
+  if (!window.confirm(`${name} 님을 강퇴할까요?\n계정과 메시지·글·1:1 대화가 모두 지워지고 되돌릴 수 없어요.`)) return;
+  try { await api('/api/admin/kick', 'POST', { userId: id }); banner(`${name} 님을 강퇴했어요.`); }
+  catch (err) { banner(err.message); }
+}
 $('card-close').onclick = () => card.close();
 card.addEventListener('click', e => { if (e.target === card) card.close(); });
 

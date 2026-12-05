@@ -74,8 +74,12 @@ if (!hasCol('channels', 'type')) db.exec("ALTER TABLE channels ADD COLUMN type T
 if (!hasCol('users', 'bio')) db.exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
 if (!hasCol('channels', 'title')) db.exec('ALTER TABLE channels ADD COLUMN title TEXT');
 if (!hasCol('messages', 'kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
-if (!db.prepare("SELECT 1 FROM channels WHERE type = 'public' LIMIT 1").get()) {
-  db.prepare("INSERT INTO channels (name, created_by, created_at, type) VALUES (?, NULL, ?, 'public')").run('일반', Date.now());
+// 처음 한 번만 '일반' 방을 만들어요. (관리자가 지우면 다시 생기지 않아요)
+db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
+if (!db.prepare("SELECT 1 FROM meta WHERE key = 'seeded'").get()) {
+  if (!db.prepare("SELECT 1 FROM channels WHERE type = 'public' LIMIT 1").get())
+    db.prepare("INSERT INTO channels (name, created_by, created_at, type) VALUES (?, NULL, ?, 'public')").run('일반', Date.now());
+  db.prepare("INSERT INTO meta (key, value) VALUES ('seeded', '1')").run();
 }
 
 const LAST_TEXT = `(SELECT CASE kind WHEN 'sticker' THEN '(스티커)' ELSE text END FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1)`;
@@ -299,14 +303,8 @@ const delQ = {
   dmMembers: db.prepare('SELECT user_id FROM channel_members WHERE channel_id = ?'),
   delUser: db.prepare('DELETE FROM users WHERE id = ?'),
 };
-app.post('/api/account/delete', json, requireUser, (req, res) => {
-  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
-  const full = q.userByName.get(req.user.username);
-  const pw = typeof req.body?.password === 'string' ? req.body.password : '';
-  const hash = hashPassword(pw, full.salt);
-  if (!crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(full.pass_hash, 'hex')))
-    return res.status(401).json({ error: '비밀번호가 맞지 않아요.' });
-  const uid = full.id;
+function deleteAccount(uid, kickedBy = null) {
+  const full = q.userByName.get(q.userById.get(uid).username);
   const touched = new Set(); // 1:1 목록을 새로 받아야 할 사람
   const goneDms = [];
   const images = db.prepare('SELECT image FROM posts WHERE user_id = ? AND image IS NOT NULL').all(uid).map(r => r.image);
@@ -327,15 +325,34 @@ app.post('/api/account/delete', json, requireUser, (req, res) => {
   const okFile = f => f && /^[\w-]+\.jpg$/.test(f);
   if (okFile(full.avatar)) fs.rm(path.join(AVATAR_DIR, full.avatar), () => {});
   for (const f of images) if (okFile(f)) fs.rm(path.join(DATA_DIR, 'posts', f), () => {});
+  if (kickedBy) io.to('user:' + uid).emit('kicked', { by: kickedBy });
   io.in('user:' + uid).disconnectSockets(true);
   online.delete(uid);
-  setCookie(req, res, '', 0);
   io.emit('users', q.allUsers.all());
   io.emit('userGone', { userId: uid, dms: goneDms });
   sendChannelsToAll();
   for (const t of touched) sendDms(t);
   sendAllDms();
   broadcastOnline();
+}
+app.post('/api/account/delete', json, requireUser, (req, res) => {
+  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
+  const full = q.userByName.get(req.user.username);
+  const pw = typeof req.body?.password === 'string' ? req.body.password : '';
+  const hash = hashPassword(pw, full.salt);
+  if (!crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(full.pass_hash, 'hex')))
+    return res.status(401).json({ error: '비밀번호가 맞지 않아요.' });
+  deleteAccount(full.id);
+  setCookie(req, res, '', 0);
+  res.json({ ok: true });
+});
+// 관리자 강퇴: 그 사람의 계정과 기록을 탈퇴와 똑같이 지워요. 관리자끼리는 강퇴할 수 없어요.
+app.post('/api/admin/kick', json, requireUser, (req, res) => {
+  if (!isAdmin(req.user)) return res.status(403).json({ error: '관리자만 강퇴할 수 있어요.' });
+  const t = q.userById.get(Number(req.body?.userId));
+  if (!t) return res.status(404).json({ error: '이미 없는 사람이에요.' });
+  if (t.id === req.user.id || isAdmin(t)) return res.status(400).json({ error: '관리자는 강퇴할 수 없어요.' });
+  deleteAccount(t.id, req.user.nickname);
   res.json({ ok: true });
 });
 
@@ -461,6 +478,15 @@ io.on('connection', socket => {
   socket.on('createGroup', (payload, ack) => {
     const title = String(payload?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
     if (!title) return cb(ack)({ error: '그룹 이름을 입력해 주세요.' });
+    if (payload?.everyone) {
+      if (!isAdmin(user())) return cb(ack)({ error: '전체 채팅방은 관리자만 만들 수 있어요.' });
+      if (q.groupCount.get().n >= 300) return cb(ack)({ error: '채팅방을 더 만들 수 없어요.' });
+      const id = Number(db.prepare("INSERT INTO channels (name, title, created_by, created_at, type) VALUES (?, ?, NULL, ?, 'public')")
+        .run('p:' + crypto.randomBytes(8).toString('hex'), title, Date.now()).lastInsertRowid);
+      post({ id, type: 'public' }, uid, 'system', `${user().nickname} 님이 전체 채팅방을 만들었어요.`);
+      sendChannelsToAll();
+      return cb(ack)({ id });
+    }
     const ids = [...new Set((Array.isArray(payload?.members) ? payload.members : []).map(Number))]
       .filter(i => i !== uid && q.userById.get(i));
     if (!ids.length) return cb(ack)({ error: '함께할 친구를 한 명 이상 골라 주세요.' });
@@ -492,7 +518,8 @@ io.on('connection', socket => {
   socket.on('deleteGroup', (channelId, ack) => {
     const ch = q.channelFull.get(Number(channelId));
     const u = user();
-    if (!ch || ch.type === 'dm' || ch.created_by == null) return cb(ack)({ error: '지울 수 없는 대화방이에요.' });
+    if (!ch || ch.type === 'dm') return cb(ack)({ error: '지울 수 없는 대화방이에요.' });
+    if (ch.created_by == null && !isAdmin(u)) return cb(ack)({ error: '전체 채팅방은 관리자만 지울 수 있어요.' });
     if (ch.created_by !== uid && !isAdmin(u)) return cb(ack)({ error: '그룹을 만든 사람이나 관리자만 지울 수 있어요.' });
     const members = q.members.all(ch.id).map(r => r.user_id);
     const info = { channelId: ch.id, name: ch.name, by: u.nickname };
