@@ -161,6 +161,14 @@ function startChat(user) {
   });
   socket.on('dms', list => { dms = list; pickStart(); renderSide(); renderHeader(); });
   socket.on('allDms', list => { allDms = list; renderSide(); renderHeader(); });
+  socket.on('groupDeleted', g => {
+    delete unread[g.channelId];
+    if (g.channelId === cur) {
+      banner(`'${g.name}' 그룹 채팅이 삭제됐어요.`);
+      const home = channels.find(c => c.id !== g.channelId && !c.created_by) || channels.find(c => c.id !== g.channelId);
+      if (home) join(home.id);
+    }
+  });
   socket.on('unread', map => { unread = map; if (cur) unread[cur] = 0; renderSide(); });
   socket.on('online', list => { online = list; renderSide(); renderHeader(); });
   socket.on('ping', p => {
@@ -304,7 +312,11 @@ function renderHeader() {
     $('sub').textContent = `그룹 채팅 · ${r.members?.length || 0}명` + (member ? '' : ' · 관리자 열람');
     acts = `<button class="hbtn" id="h-invite">초대</button>` + (member ? `<button class="hbtn" id="h-leave">나가기</button>` : '');
   } else {
-    $('sub').textContent = '모두가 함께 있는 전체 채팅방';
+    $('sub').textContent = r.created_by ? `${nick(r.created_by)} 님이 만든 채팅방` : '모두가 함께 있는 전체 채팅방';
+  }
+  // 그룹 삭제: 만든 사람 또는 관리자 (전체 채팅방은 지울 수 없음)
+  if ((r.type === 'private' || r.type === 'public') && r.created_by != null && (r.created_by === me.id || me.isAdmin)) {
+    acts += `<button class="hbtn danger" id="h-delete">삭제</button>`;
   }
   $('hact').innerHTML = acts;
   updateTitle();
@@ -393,6 +405,7 @@ $('app').addEventListener('click', e => {
   if (e.target.closest('.menu')) return $('app').classList.toggle('open');
   if (e.target.closest('#h-invite')) return openInvite();
   if (e.target.closest('#h-leave')) return leaveGroup();
+  if (e.target.closest('#h-delete')) return deleteGroup();
   if (e.target.closest('#new-group')) return openNewGroup();
   const del = e.target.closest('[data-del]');
   if (del) return socket.emit('delete', Number(del.dataset.del), r => r?.error && banner(r.error));
@@ -407,6 +420,13 @@ window.addEventListener('hashchange', () => {
   const id = Number(location.hash.slice(1));
   if (id && (id !== cur || view !== 'chat') && known(id)) join(id);
 });
+
+function deleteGroup() {
+  const r = curRoom();
+  if (!r) return;
+  if (!window.confirm(`'${r.name}' 그룹 채팅을 삭제할까요?\n모든 메시지가 함께 지워지고 되돌릴 수 없어요.`)) return;
+  socket.emit('deleteGroup', r.id, res => { if (res?.error) banner(res.error); });
+}
 
 function leaveGroup() {
   const r = curRoom();

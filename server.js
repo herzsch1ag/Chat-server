@@ -98,6 +98,8 @@ const q = {
   allGroupChannels: db.prepare("SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels WHERE type IN ('public', 'private') ORDER BY id"),
   groupCount: db.prepare("SELECT COUNT(*) AS n FROM channels WHERE type IN ('public', 'private')"),
   channelById: db.prepare('SELECT id, name, type FROM channels WHERE id = ?'),
+  channelFull: db.prepare('SELECT id, COALESCE(title, name) AS name, type, created_by FROM channels WHERE id = ?'),
+  delChannel: db.prepare('DELETE FROM channels WHERE id = ?'),
   addGroup: db.prepare("INSERT INTO channels (name, title, created_by, created_at, type) VALUES (?, ?, ?, ?, 'private')"),
   dmByName: db.prepare("SELECT id FROM channels WHERE name = ? AND type = 'dm'"),
   addChannel: db.prepare('INSERT INTO channels (name, created_by, created_at, type) VALUES (?, ?, ?, ?)'),
@@ -431,6 +433,22 @@ io.on('connection', socket => {
     for (const i of added) q.addMember.run(ch.id, i);
     const names = added.map(i => q.userById.get(i).nickname).join(', ');
     post(ch, uid, 'system', `${user().nickname} 님이 ${names} 님을 초대했어요.`);
+    sendChannelsToAll();
+    cb(ack)({ ok: true });
+  });
+
+  // 그룹 채팅 삭제: 만든 사람 또는 관리자. 전체 채팅방(만든 사람 없음)은 지울 수 없어요.
+  socket.on('deleteGroup', (channelId, ack) => {
+    const ch = q.channelFull.get(Number(channelId));
+    const u = user();
+    if (!ch || ch.type === 'dm' || ch.created_by == null) return cb(ack)({ error: '지울 수 없는 대화방이에요.' });
+    if (ch.created_by !== uid && !isAdmin(u)) return cb(ack)({ error: '그룹을 만든 사람이나 관리자만 지울 수 있어요.' });
+    const members = q.members.all(ch.id).map(r => r.user_id);
+    const info = { channelId: ch.id, name: ch.name, by: u.nickname };
+    io.to('ch:' + ch.id).emit('groupDeleted', info);
+    for (const m of members) io.to('user:' + m).emit('groupDeleted', info);
+    q.delChannel.run(ch.id); // 메시지·멤버·읽음 기록도 함께 지워져요
+    io.in('ch:' + ch.id).socketsLeave('ch:' + ch.id);
     sendChannelsToAll();
     cb(ack)({ ok: true });
   });

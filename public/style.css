@@ -261,3 +261,5 @@ aside{position:fixed;inset:0 auto 0 0;width:min(310px,86vw);z-index:5;transform:
 #feed{display:grid;gap:12px}
 #compose .err:empty{display:none}
 .p-cform .primary.small{padding:0 14px}
+.hbtn.danger{color:#e5484d}
+.hbtn.danger:hover{background:#fde8e8}
