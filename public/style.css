@@ -1,0 +1,90 @@
+:root{color-scheme:light dark;
+--bg:light-dark(#faf8f4,#12161c);--panel:light-dark(#1e2733,#0b0f14);--pink:#ff5a4e;
+--ink:light-dark(#1b1f24,#ece9e3);--mute:light-dark(#6b7178,#98a0a8);--line:light-dark(#e7e2da,#262d36);
+--bub:light-dark(#fff,#1d242d);--side-ink:#e9edf2;--side-mute:#8d99a8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:700;font-size:20px}
+.brand svg{flex:none}
+
+/* 로그인 화면 */
+.auth{min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--panel);overflow-y:auto}
+.card{width:min(400px,100%);background:var(--bg);border-radius:22px;padding:30px 26px;box-shadow:0 20px 60px #0005}
+.brand.dark{padding:0;font-size:24px;margin-bottom:22px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--line);border-radius:12px;padding:4px;margin-bottom:20px}
+.tabs button{border:0;background:none;border-radius:9px;min-height:40px;color:var(--mute)}
+.tabs button.on{background:var(--bub);color:var(--ink);font-weight:500;box-shadow:0 1px 3px #0001}
+.auth form{display:grid;gap:14px}
+.auth label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.auth input{border:1px solid var(--line);background:var(--bub);border-radius:12px;padding:11px 14px;font-size:16px;font-weight:400}
+.err{color:#e5484d;font-size:14px;margin:0;min-height:1.2em}
+.primary{background:var(--pink);color:#fff;border:0;border-radius:12px;min-height:48px;font-weight:700}
+.primary:disabled{opacity:.6}
+
+/* 채팅 */
+.app{display:grid;grid-template-columns:270px minmax(0,1fr);height:100dvh}
+aside{background:var(--panel);color:var(--side-ink);display:flex;flex-direction:column;padding:22px 14px 14px;gap:22px;overflow-y:auto}
+.sec h2{font-size:13px;font-weight:500;color:var(--side-mute);margin:0 8px 8px}
+.chs{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.chs button{width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:10px 12px;min-height:44px;display:flex;gap:8px;align-items:center;color:var(--side-ink)}
+.chs button:hover{background:#ffffff12}
+.chs button.on{background:var(--pink);color:#fff;font-weight:500}
+.chs .hash{opacity:.6}
+.newch{display:flex;gap:6px;margin-top:8px}
+.newch input{flex:1;background:#ffffff10;border:1px solid #ffffff22;border-radius:10px;padding:9px 12px;font-size:16px;color:var(--side-ink)}
+.newch input::placeholder{color:var(--side-mute)}
+.newch button{background:#ffffff1a;border:0;border-radius:10px;padding:0 14px;color:var(--side-ink);min-height:44px}
+.people{list-style:none;margin:0;padding:0 8px;display:grid;gap:8px}
+.people li{display:flex;align-items:center;gap:10px;font-size:15px}
+.people .dot{width:9px;height:9px;border-radius:50%;background:#4ade80;flex:none}
+.people small{color:var(--side-mute)}
+.mebox{margin-top:auto;display:flex;align-items:center;gap:10px;background:#ffffff0d;border-radius:14px;padding:10px}
+.me-txt{flex:1;display:grid;line-height:1.25}
+.me-txt small{color:var(--side-mute);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.mebox button{background:none;border:1px solid #ffffff2a;border-radius:10px;color:var(--side-ink);font-size:13px;padding:0 10px;min-height:36px;white-space:nowrap}
+main{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;align-items:center;gap:12px;padding:16px clamp(16px,3vw,32px);border-bottom:1px solid var(--line)}
+header h1{font-size:22px;margin:0;line-height:1.1}
+header p{margin:0;font-size:14px;color:var(--mute)}
+.menu{display:none;background:none;border:1px solid var(--line);border-radius:10px;width:44px;height:44px;place-items:center}
+#log{flex:1;overflow-y:auto;padding:20px clamp(16px,3vw,32px) 8px;display:flex;flex-direction:column;gap:2px}
+.day{align-self:center;font-size:13px;color:var(--mute);background:var(--line);border-radius:99px;padding:3px 12px;margin:14px 0 8px}
+.row{display:flex;gap:10px;align-items:flex-end;max-width:min(680px,88%)}
+.row.me{align-self:flex-end;flex-direction:row-reverse}
+.av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.av.gap{visibility:hidden;height:0}
+.col{display:flex;flex-direction:column;gap:3px}
+.row.me .col{align-items:flex-end}
+.who{font-size:13px;color:var(--mute);margin:8px 0 0 4px}
+.line{display:flex;align-items:flex-end;gap:6px}
+.row.me .line{flex-direction:row-reverse}
+.b{background:var(--bub);border:1px solid var(--line);padding:9px 14px;border-radius:18px 18px 18px 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.row.me .b{background:var(--pink);color:#fff;border-color:transparent;border-radius:18px 18px 6px 18px}
+.t{font-size:12px;color:var(--mute);white-space:nowrap}
+.del{border:0;background:none;color:var(--mute);font-size:12px;opacity:0;padding:2px 4px}
+.line:hover .del,.del:focus-visible{opacity:1}
+.empty{margin:auto;text-align:center;color:var(--mute);max-width:320px}
+.empty svg{display:block;margin:0 auto 14px}
+.typing{min-height:24px;font-size:13px;color:var(--mute);padding:0 clamp(16px,3vw,32px)}
+.composer{display:flex;gap:10px;align-items:flex-end;padding:8px clamp(16px,3vw,32px) max(16px,env(safe-area-inset-bottom))}
+textarea{flex:1;resize:none;max-height:160px;border:1px solid var(--line);background:var(--bub);border-radius:22px;padding:11px 18px;font-size:16px;line-height:1.4}
+.send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--pink);color:#fff;display:grid;place-items:center;transition:transform .15s}
+.send:disabled{opacity:.4;cursor:default}
+.send:not(:disabled):active{transform:scale(.92)}
+.banner{background:#ff5a4e1a;font-size:14px;padding:8px clamp(16px,3vw,32px)}
+.banner:empty{display:none}
+@keyframes pop{from{transform:translateY(6px);opacity:0}}
+.row.new{animation:pop .2s ease-out}
+@media(prefers-reduced-motion:reduce){.row.new{animation:none}.send{transition:none}}
+@media(max-width:760px){
+.app{grid-template-columns:minmax(0,1fr)}
+aside{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:5;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px #0006}
+.app.open aside{transform:none}
+.menu{display:grid}
+.row{max-width:94%}
+.av{width:30px;height:30px;font-size:13px}}
