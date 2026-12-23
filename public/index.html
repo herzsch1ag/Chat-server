@@ -22,6 +22,7 @@
       <label id="nick-wrap" hidden>닉네임<input id="nickname" maxlength="20" placeholder="채팅에 보일 이름"></label>
       <label>비밀번호<input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8자 이상"></label>
       <label id="pw2-wrap" hidden>비밀번호 확인<input id="password2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>
+      <p class="closed" id="signup-closed" hidden>지금은 새 가입을 받지 않아요.<br>관리자에게 물어봐 주세요.</p>
       <p class="note" id="signup-note" hidden>1:1 대화와 그룹 채팅은 운영을 위해 관리자가 볼 수 있어요.</p>
       <p class="err" id="autherr" role="alert"></p>
       <button class="primary" id="authbtn" type="submit">로그인</button>
@@ -42,6 +43,7 @@
       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
       <span>타임라인</span><i class="newdot" id="tl-dot" hidden></i></button>
     <button class="rail-me" id="profile-open" aria-label="내 프로필"><span id="my-av"></span></button>
+    <button class="rail-out" id="rail-logout" aria-label="로그아웃" title="로그아웃"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14M10 16l-4-4 4-4M6 12h10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </nav>
 
   <!-- 목록 -->
@@ -50,6 +52,7 @@
       <div class="pane-h"><h2>친구</h2><button class="pill ghost-pill" id="logout">로그아웃</button></div>
       <div class="pane-body">
         <button class="me-row" id="me-row"><span id="me-av"></span><span class="me-txt"><strong id="my-nick"></strong><small id="my-id"></small></span></button>
+        <label class="admin-set" id="signup-set" hidden><span><strong>새 가입 받기</strong><small id="signup-state"></small></span><input type="checkbox" role="switch" id="signup-open"></label>
         <h3 class="sub-h" id="ppl-h">친구</h3>
         <ul class="people" id="ppl"></ul>
       </div>

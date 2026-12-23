@@ -215,7 +215,19 @@ const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
 const cleanNick = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 20);
 const json = express.json({ limit: '10kb' });
 
+// 가입 받기 켜기/끄기 (관리자가 화면에서 바꿔요. 서버를 다시 켜도 그대로 유지돼요)
+const signupOpen = () => db.prepare("SELECT value FROM meta WHERE key = 'signup_closed'").get()?.value !== '1';
+app.get('/api/config', (req, res) => res.json({ signupOpen: signupOpen() }));
+app.post('/api/admin/signup', json, requireUser, (req, res) => {
+  if (!isAdmin(req.user)) return res.status(403).json({ error: '관리자만 바꿀 수 있어요.' });
+  const open = !!req.body?.open;
+  db.prepare("INSERT INTO meta (key, value) VALUES ('signup_closed', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(open ? '0' : '1');
+  io.to('admins').emit('config', { signupOpen: open });
+  res.json({ signupOpen: open });
+});
+
 app.post('/api/signup', json, (req, res) => {
+  if (!signupOpen()) return res.status(403).json({ error: '지금은 새 가입을 받지 않아요. 관리자에게 물어봐 주세요.' });
   if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
   const { username, password } = req.body || {};
   const nickname = cleanNick(req.body?.nickname);
@@ -402,7 +414,7 @@ io.on('connection', socket => {
   const user = () => q.userById.get(uid);
   socket.join('sess:' + socket.data.sess);
   socket.join('user:' + uid);
-  if (isAdmin(user())) { socket.join('admins'); socket.emit('allDms', q.allDms.all()); }
+  if (isAdmin(user())) { socket.join('admins'); socket.emit('allDms', q.allDms.all()); socket.emit('config', { signupOpen: signupOpen() }); }
   if (!online.has(uid)) online.set(uid, new Map());
   online.get(uid).set(socket.id, null);
   socket.emit('users', q.allUsers.all());

@@ -94,18 +94,29 @@ function toJpeg(file, { max = 256, square = false, quality = 0.86 } = {}) {
 
 // ---------- 로그인 / 회원가입 ----------
 let mode = 'login';
+let signupIsOpen = true;
+// 가입을 막아 뒀으면 가입 탭에서 입력칸 대신 안내를 보여 줘요.
+function applySignupState() {
+  const signup = mode === 'signup', closed = signup && !signupIsOpen;
+  $('signup-closed').hidden = !closed; $('authbtn').disabled = closed; $('authbtn').hidden = closed;
+  for (const id of ['username', 'password', 'nickname', 'password2'])
+    $(id).closest('label').hidden = closed || (!signup && (id === 'nickname' || id === 'password2'));
+  if (closed) $('signup-note').hidden = true;
+}
+const loadConfig = () => fetch('/api/config').then(r => r.json()).then(c => { signupIsOpen = c.signupOpen; applySignupState(); }).catch(() => {});
 function setMode(m) {
   mode = m;
   const signup = m === 'signup';
   $('tab-login').classList.toggle('on', !signup); $('tab-login').setAttribute('aria-selected', !signup);
   $('tab-signup').classList.toggle('on', signup); $('tab-signup').setAttribute('aria-selected', signup);
   $('nick-wrap').hidden = !signup; $('pw2-wrap').hidden = !signup; $('signup-note').hidden = !signup;
+  applySignupState();
   $('password').autocomplete = signup ? 'new-password' : 'current-password';
   $('authbtn').textContent = signup ? '가입하고 시작하기' : '로그인';
   $('autherr').textContent = '';
 }
 $('tab-login').onclick = () => setMode('login');
-$('tab-signup').onclick = () => setMode('signup');
+$('tab-signup').onclick = () => { setMode('signup'); loadConfig(); };
 
 $('authform').addEventListener('submit', async e => {
   e.preventDefault();
@@ -122,7 +133,7 @@ $('authform').addEventListener('submit', async e => {
     startChat(data.user);
   } catch (err) {
     $('autherr').textContent = err.message;
-  } finally { $('authbtn').disabled = false; }
+  } finally { $('authbtn').disabled = mode === 'signup' && !signupIsOpen; }
 });
 
 $('logout').onclick = async () => {
@@ -130,7 +141,7 @@ $('logout').onclick = async () => {
   socket?.disconnect(); socket = null; me = null; cur = null; started = false; gotLists = 0; allDms = [];
   for (const k in lastOf) delete lastOf[k];
   setView('chat'); setTab('chats'); $('app').classList.remove('inroom');
-  $('app').hidden = true; $('auth').hidden = false; setMode('login'); $('username').focus();
+  $('app').hidden = true; $('auth').hidden = false; setMode('login'); loadConfig(); $('username').focus();
 };
 
 // ---------- 화면 전환 (대화 / 타임라인) ----------
@@ -218,6 +229,10 @@ function startChat(user) {
       msgs = msgs.filter(m => m.user_id !== g.userId); reads.delete(g.userId); renderLog();
     }
     if (view === 'tl') window.Timeline?.reload(g.userId);
+  });
+  socket.on('config', c => {
+    $('signup-set').hidden = false; $('signup-open').checked = c.signupOpen;
+    $('signup-state').textContent = c.signupOpen ? '켜짐 · 누구나 가입할 수 있어요' : '꺼짐 · 새로 가입할 수 없어요';
   });
   socket.on('last', p => {
     if (!lastOf[p.channelId] || lastOf[p.channelId].id < p.id) { lastOf[p.channelId] = { id: p.id, text: p.text, ts: p.ts }; renderSide(); }
@@ -438,6 +453,12 @@ $('hmenu').addEventListener('click', e => {
   if (act === 'leave') leaveGroup();
   if (act === 'delete') deleteGroup();
 });
+$('signup-open').addEventListener('change', async e => {
+  const open = e.target.checked;
+  try { await api('/api/admin/signup', 'POST', { open }); }
+  catch (err) { e.target.checked = !open; banner(err.message); }
+});
+$('rail-logout').onclick = () => { if (window.confirm('로그아웃할까요?')) $('logout').onclick(); };
 $('back-list').onclick = () => { $('app').classList.remove('inroom'); closeStickers(); renderSide(); };
 
 // 그룹 멤버 보기 (이름을 누르면 프로필)
@@ -633,7 +654,7 @@ function openCard(id) {
   $('card-name').textContent = u.nickname;
   $('card-bio').textContent = u.bio || (isOnline(id) ? '접속 중' : '');
   $('card-btns').innerHTML = mine
-    ? `<button class="primary" data-act="edit">프로필 편집</button><button class="ghost" data-act="tl">내 타임라인</button>`
+    ? `<button class="primary" data-act="edit">프로필 편집</button><button class="ghost" data-act="tl">내 타임라인</button><button class="ghost wide" data-act="logout">로그아웃</button>`
     : `<button class="primary" data-act="dm">1:1 대화</button><button class="ghost" data-act="tl">타임라인</button>` +
       (me.isAdmin ? `<button class="ghost kick" data-act="kick">강퇴</button>` : '');
   $('card-btns').dataset.user = id;
@@ -648,6 +669,7 @@ $('card-btns').addEventListener('click', e => {
   if (b.dataset.act === 'tl') setView('tl', id);
   if (b.dataset.act === 'edit') openProfile();
   if (b.dataset.act === 'kick') kickUser(id);
+  if (b.dataset.act === 'logout') $('logout').onclick();
 });
 async function kickUser(id) {
   const name = nick(id);
@@ -752,6 +774,6 @@ window.App = {
 
 // 시작: 이미 로그인되어 있으면 바로 채팅으로
 fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {
-  if (d?.user) startChat(d.user); else { $('auth').hidden = false; $('username').focus(); }
+  if (d?.user) startChat(d.user); else { $('auth').hidden = false; loadConfig(); $('username').focus(); }
 }).catch(() => { $('auth').hidden = false; });
 }
