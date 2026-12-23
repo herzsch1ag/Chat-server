@@ -1,4 +1,10 @@
 [
   { "id": "geurae", "label": "그래", "file": "geurae.png" },
-  { "id": "ani", "label": "아니", "file": "ani.png" }
+  { "id": "ani", "label": "아니", "file": "ani.png" },
+  { "id": "eh", "label": "에?", "file": "eh.png" },
+  { "id": "anmul", "label": "안물어봤어", "file": "anmul.png" },
+  { "id": "mollu", "label": "몰?루", "file": "mollu.png" },
+  { "id": "gomawo", "label": "고마워", "file": "gomawo.png" },
+  { "id": "butak", "label": "부탁해", "file": "butak.png" },
+  { "id": "hinghing", "label": "힝힝", "file": "hinghing.png" }
 ]
