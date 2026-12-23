@@ -1,6 +1,6 @@
 // 타임라인: 각자 글(사진 포함)을 올리고, 공개 범위를 정하고, 좋아요와 댓글을 달아요.
 // 공개 범위: all(전체 공개) / some(고른 친구만) / me(나만 보기)
-// 일부 공개·나만 보기 글은 관리자도 볼 수 없어요. 관리자는 자기가 볼 수 있는 글만 지울 수 있어요.
+// 일부 공개·나만 보기 글은 관리자도 볼 수 없습니다. 관리자는 자기가 볼 수 있는 글만 지울 수 있습니다.
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -75,7 +75,7 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
       comments: q.comments.all(row.id),
     };
   }
-  // 글을 볼 수 있는 사람에게만 "바뀌었어요" 신호를 보냅니다. (내용은 각자 다시 받아 가요)
+  // 글을 볼 수 있는 사람에게만 "바뀌었습니다" 신호를 보냅니다. (내용은 각자 다시 받아 가요)
   function notify(post, payload) {
     if (post.visibility === 'all') return io.emit('feed', payload);
     const to = new Set([post.user_id, ...(post.visibility === 'some' ? q.audience.all(post.id).map(r => r.user_id) : [])]);
@@ -104,7 +104,7 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
   app.get('/api/posts/:id', requireUser, (req, res) => {
     const uid = req.user.id;
     const row = q.one.get(uid, uid, uid, Number(req.params.id));
-    if (!row) return res.status(404).json({ error: '볼 수 없는 글이에요.' });
+    if (!row) return res.status(404).json({ error: '볼 수 없는 글입니다.' });
     res.json({ post: shape(row, uid) });
   });
 
@@ -127,11 +127,11 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
       const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.image));
       buf = m && Buffer.from(m[1], 'base64');
       if (!buf || buf.length > 1.4 * 1024 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff)
-        return res.status(400).json({ error: '사진 형식이 올바르지 않아요.' });
+        return res.status(400).json({ error: '사진 형식이 올바르지 않습니다.' });
     }
     if (!text && !buf) return res.status(400).json({ error: '글이나 사진을 넣어 주세요.' });
     if (visibility === 'some' && !audience.length) return res.status(400).json({ error: '글을 볼 친구를 골라 주세요.' });
-    if (limited(uid)) return res.status(429).json({ error: '글을 너무 많이 올리고 있어요. 잠시 후 다시 해 주세요.' });
+    if (limited(uid)) return res.status(429).json({ error: '글을 너무 많이 올리고 있습니다. 잠시 후 다시 해 주세요.' });
     let file = null;
     if (buf) { file = `${uid}-${crypto.randomBytes(12).toString('hex')}.jpg`; fs.writeFileSync(path.join(IMG_DIR, file), buf); }
     const id = Number(q.add.run(uid, text, file, visibility, Date.now()).lastInsertRowid);
@@ -143,8 +143,8 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
   app.delete('/api/posts/:id', requireUser, (req, res) => {
     const uid = req.user.id;
     const p = q.raw.get(Number(req.params.id));
-    if (!p || !canSee(uid, p.id)) return res.status(404).json({ error: '이미 지워진 글이에요.' });
-    if (p.user_id !== uid && !isAdmin(req.user)) return res.status(403).json({ error: '내 글만 지울 수 있어요.' });
+    if (!p || !canSee(uid, p.id)) return res.status(404).json({ error: '이미 지워진 글입니다.' });
+    if (p.user_id !== uid && !isAdmin(req.user)) return res.status(403).json({ error: '내 글만 지울 수 있습니다.' });
     const aud = q.audience.all(p.id);
     q.del.run(p.id);
     if (p.image && /^[\w-]+\.jpg$/.test(p.image)) fs.rm(path.join(IMG_DIR, p.image), () => {});
@@ -157,7 +157,7 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
 
   app.post('/api/posts/:id/like', requireUser, (req, res) => {
     const uid = req.user.id, id = Number(req.params.id);
-    if (!canSee(uid, id)) return res.status(404).json({ error: '볼 수 없는 글이에요.' });
+    if (!canSee(uid, id)) return res.status(404).json({ error: '볼 수 없는 글입니다.' });
     if (q.hasLike.get(id, uid)) q.unlike.run(id, uid); else q.like.run(id, uid);
     notify(q.raw.get(id), { postId: id, kind: 'changed' });
     res.json({ post: shape(q.one.get(uid, uid, uid, id), uid) });
@@ -166,9 +166,9 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
   app.post('/api/posts/:id/comments', json, requireUser, (req, res) => {
     const uid = req.user.id, id = Number(req.params.id);
     const text = String(req.body?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
-    if (!canSee(uid, id)) return res.status(404).json({ error: '볼 수 없는 글이에요.' });
+    if (!canSee(uid, id)) return res.status(404).json({ error: '볼 수 없는 글입니다.' });
     if (!text) return res.status(400).json({ error: '댓글을 입력해 주세요.' });
-    if (limited(uid)) return res.status(429).json({ error: '너무 빨리 쓰고 있어요. 잠시만요.' });
+    if (limited(uid)) return res.status(429).json({ error: '너무 빨리 쓰고 있습니다. 잠시 후 다시 시도해 주세요.' });
     q.addComment.run(id, uid, text, Date.now());
     notify(q.raw.get(id), { postId: id, kind: 'changed' });
     res.json({ post: shape(q.one.get(uid, uid, uid, id), uid) });
@@ -178,8 +178,8 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
     const uid = req.user.id;
     const c = q.comment.get(Number(req.params.id));
     const p = c && q.raw.get(c.post_id);
-    if (!c || !p || !canSee(uid, p.id)) return res.status(404).json({ error: '이미 지워진 댓글이에요.' });
-    if (c.user_id !== uid && p.user_id !== uid && !isAdmin(req.user)) return res.status(403).json({ error: '지울 수 없는 댓글이에요.' });
+    if (!c || !p || !canSee(uid, p.id)) return res.status(404).json({ error: '이미 지워진 댓글입니다.' });
+    if (c.user_id !== uid && p.user_id !== uid && !isAdmin(req.user)) return res.status(403).json({ error: '지울 수 없는 댓글입니다.' });
     q.delComment.run(c.id);
     notify(p, { postId: p.id, kind: 'changed' });
     res.json({ post: shape(q.one.get(uid, uid, uid, p.id), uid) });

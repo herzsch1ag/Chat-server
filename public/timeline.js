@@ -78,7 +78,7 @@ function renderFeed() {
   if (!posts.length) {
     const mine = who === A.me.id;
     $('feed').innerHTML = `<div class="tl-empty">` +
-      (who == null ? '아직 소식이 없어요.' : mine ? '아직 올린 글이 없어요.' : '아직 볼 수 있는 글이 없어요.') + '</div>';
+      (who == null ? '아직 소식이 없습니다.' : mine ? '아직 올린 글이 없습니다.' : '아직 볼 수 있는 글이 없습니다.') + '</div>';
     return;
   }
   $('feed').innerHTML = posts.map(postHTML).join('');
@@ -202,7 +202,7 @@ $('tl-view').addEventListener('click', async e => {
   if (cf) return $('feed').querySelector(`[data-cform="${cf.dataset.cfocus}"] input`)?.focus();
   const pd = t.closest('[data-pdel]');
   if (pd) {
-    if (!window.confirm('이 글을 지울까요? 사진과 댓글도 함께 지워져요.')) return;
+    if (!window.confirm('이 글을 지우시겠습니까? 사진과 댓글도 함께 지워집니다.')) return;
     try { await A.api('/api/posts/' + pd.dataset.pdel, 'DELETE'); posts = posts.filter(p => p.id !== Number(pd.dataset.pdel)); renderFeed(); }
     catch (err) { alertIn(pd, err); }
     return;

@@ -22,8 +22,8 @@
       <label id="nick-wrap" hidden>닉네임<input id="nickname" maxlength="20" placeholder="채팅에 보일 이름"></label>
       <label>비밀번호<input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8자 이상"></label>
       <label id="pw2-wrap" hidden>비밀번호 확인<input id="password2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></label>
-      <p class="closed" id="signup-closed" hidden>지금은 가입 신청 기간이 아니에요.<br><strong>일상 2일 차</strong>부터 회원가입이 가능해요.</p>
-      <p class="note" id="signup-note" hidden>1:1 대화와 그룹 채팅은 운영을 위해 관리자가 볼 수 있어요.</p>
+      <p class="closed" id="signup-closed" hidden>지금은 가입 신청 기간이 아닙니다.<br><strong>일상 2일 차</strong>부터 회원가입이 가능합니다.</p>
+      <p class="note" id="signup-note" hidden>1:1 대화와 그룹 채팅은 운영을 위해 관리자가 볼 수 있습니다.</p>
       <p class="err" id="autherr" role="alert"></p>
       <button class="primary" id="authbtn" type="submit">로그인</button>
     </form>
@@ -61,11 +61,11 @@
       <div class="pane-h"><h2>대화</h2><button class="pill" id="new-group"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>그룹 만들기</button></div>
       <div class="pane-body">
         <ul class="chs" id="chats"></ul>
-        <p class="hint" id="chats-hint" hidden>아직 대화가 없어요. 그룹 채팅을 만들거나 친구 탭에서 1:1 대화를 시작해 보세요.</p>
+        <p class="hint" id="chats-hint" hidden>아직 대화가 없습니다. 그룹 채팅을 만들거나 친구 탭에서 1:1 대화를 시작해 보세요.</p>
         <div class="admin" id="admin-sec" hidden>
           <h3 class="sub-h">관리자 · 모든 1:1 대화 (읽기 전용)</h3>
           <ul class="chs" id="alldms"></ul>
-          <p class="hint" id="alldms-hint">아직 1:1 대화가 없어요.</p>
+          <p class="hint" id="alldms-hint">아직 1:1 대화가 없습니다.</p>
         </div>
       </div>
     </section>
@@ -85,9 +85,7 @@
       <div class="banner" id="banner"></div>
       <div id="log" aria-live="polite"></div>
       <div class="typing" id="typing"></div>
-      <div class="stk-panel" id="stk-panel" hidden></div>
       <form id="form" class="composer">
-        <button type="button" class="stk-btn" id="stk-btn" aria-label="스티커" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><path d="M8 14.5q4 3.5 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <textarea id="msg" rows="1" placeholder="메시지 입력" title="Enter 전송, Shift+Enter 줄바꿈" aria-label="메시지"></textarea>
         <button class="send" id="send" type="submit" aria-label="보내기" disabled><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 10l14-7-5 15-2.5-6z" fill="currentColor"/></svg></button>
       </form>
@@ -104,7 +102,7 @@
         <div class="tl-col">
           <div id="tl-head"></div>
           <form class="compose" id="compose">
-            <div class="c-top"><span id="c-av"></span><textarea id="c-text" rows="2" maxlength="1000" placeholder="무슨 일이 있었나요?" aria-label="새 글"></textarea></div>
+            <div class="c-top"><span id="c-av"></span><textarea id="c-text" rows="2" maxlength="1000" placeholder="새 소식을 남겨 주세요" aria-label="새 글"></textarea></div>
             <div class="c-img" id="c-img" hidden></div>
             <div class="c-bar">
               <label class="ghost icon" title="사진 넣기"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="7" cy="8.5" r="1.6" fill="currentColor"/><path d="M3 15l4.5-4.5 3 3 2.5-2.5 4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>사진<input type="file" id="c-file" accept="image/*" hidden></label>
@@ -162,10 +160,10 @@
   <form method="dialog" id="leave-form">
     <h2 id="leave-h">회원 탈퇴</h2>
     <ul class="leave-list">
-      <li>내가 보낸 메시지, 타임라인 글·사진·댓글·좋아요가 모두 지워져요.</li>
-      <li>나와의 1:1 대화방은 상대방 쪽에서도 사라져요.</li>
-      <li>내가 만든 그룹 채팅은 남은 멤버에게 넘어가요.</li>
-      <li>지운 뒤에는 되돌릴 수 없어요.</li>
+      <li>내가 보낸 메시지, 타임라인 글·사진·댓글·좋아요가 모두 지워집니다.</li>
+      <li>나와의 1:1 대화방은 상대방 쪽에서도 사라집니다.</li>
+      <li>내가 만든 그룹 채팅은 남은 멤버에게 넘어갑니다.</li>
+      <li>지운 뒤에는 되돌릴 수 없습니다.</li>
     </ul>
     <label class="pf-field">비밀번호 확인<input id="leave-pw" type="password" autocomplete="current-password" placeholder="지금 비밀번호"></label>
     <p class="err" id="leave-err" role="alert"></p>
@@ -181,7 +179,7 @@
   <form method="dialog" id="picker-form">
     <h2 id="picker-h"></h2>
     <label class="pf-field" id="picker-name-wrap">그룹 이름<input id="picker-name" maxlength="24"></label>
-    <label class="everyone" id="picker-all-wrap" hidden><input type="checkbox" id="picker-all">모두가 함께하는 전체 채팅방으로 만들기<small>관리자만 · 친구를 고르지 않아도 모두 들어와요</small></label>
+    <label class="everyone" id="picker-all-wrap" hidden><input type="checkbox" id="picker-all">모두가 함께하는 전체 채팅방으로 만들기<small>관리자만 · 친구를 고르지 않아도 모두 들어옵니다</small></label>
     <ul class="pick" id="picker-list"></ul>
     <p class="err" id="picker-err" role="alert"></p>
     <div class="pf-actions">

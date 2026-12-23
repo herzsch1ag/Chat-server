@@ -13,7 +13,6 @@ let users = {};          // id -> { id, nickname, avatar, bio }
 let channels = [];       // 전체 채팅방 + 그룹 채팅 (그룹은 members 포함)
 let dms = [];            // 내 1:1 대화 [{ id, other, last_text }]
 let allDms = [];         // 관리자용: 모든 1:1 대화 [{ id, a, b, last_text }]
-let stickers = [];       // [{ id, label }]
 let cur = null, msgs = [], online = [], fresh = new Set(), readonly = false;
 let reads = new Map();   // 지금 대화방: userId -> 마지막으로 읽은 메시지 id
 let unread = {};         // channelId -> 안 읽은 수
@@ -21,12 +20,11 @@ let myRead = {};         // channelId -> 내가 서버에 알린 마지막 읽�
 let tab = 'chats';       // 'friends' | 'chats' | 'tl'
 const lastOf = {};       // channelId -> { id, text, ts } 목록에 보일 마지막 메시지
 const mobile = () => matchMedia('(max-width:760px)').matches;
-// 지금 대화방이 실제로 화면에 보이는지 (휴대폰에서는 목록을 보고 있을 수 있어요)
+// 지금 대화방이 실제로 화면에 보이는지 (휴대폰에서는 목록을 보고 있을 수 있습니다)
 const roomVisible = () => view === 'chat' && tab !== 'tl' && !document.hidden && (!mobile() || $('app').classList.contains('inroom'));
 let view = 'chat';       // 'chat' | 'tl'
 const typers = new Map();
 
-fetch('/stickers/stickers.json').then(r => r.json()).then(l => { stickers = l; renderStickers(); }).catch(() => {});
 
 const nick = id => users[id]?.nickname || '알 수 없음';
 const isOnline = id => online.some(o => o.id === id);
@@ -40,8 +38,8 @@ function goHome(skip, opts) {
 }
 function showEmpty() {
   cur = null; msgs = [];
-  $('title').textContent = '대화방이 없어요'; $('sub').textContent = ''; $('head-av').innerHTML = ''; $('hmenu-btn').hidden = true; closeMenu();
-  $('log').innerHTML = '<p class="empty">아직 대화방이 없어요.<br>왼쪽에서 그룹 채팅을 만들거나, 친구 이름을 눌러 1:1 대화를 시작해 보세요.</p>';
+  $('title').textContent = '대화방이 없습니다'; $('sub').textContent = ''; $('head-av').innerHTML = ''; $('hmenu-btn').hidden = true; closeMenu();
+  $('log').innerHTML = '<p class="empty">아직 대화방이 없습니다.<br>왼쪽에서 그룹 채팅을 만들거나, 친구 이름을 눌러 1:1 대화를 시작해 보세요.</p>';
   $('form').hidden = true;
   renderSide();
 }
@@ -64,7 +62,7 @@ const roomName = r => !r ? '' : r.type === 'dm' ? nick(r.other) : r.type === 'ad
 async function api(url, method = 'GET', body) {
   const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || '문제가 생겼어요. 다시 시도해 주세요.');
+  if (!r.ok) throw new Error(data.error || '문제가 생겼습니다. 다시 시도해 주세요.');
   return data;
 }
 
@@ -87,7 +85,7 @@ function toJpeg(file, { max = 256, square = false, quality = 0.86 } = {}) {
       if (out.length > 1.8e6) out = c.toDataURL('image/jpeg', 0.7);
       resolve(out);
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 파일은 사진으로 열 수 없어요.')); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('이 파일은 사진으로 열 수 없습니다.')); };
     img.src = url;
   });
 }
@@ -124,7 +122,7 @@ $('authform').addEventListener('submit', async e => {
   if (mode === 'signup') {
     body.nickname = $('nickname').value.trim();
     if (!body.nickname) return ($('autherr').textContent = '닉네임을 입력해 주세요.');
-    if (body.password !== $('password2').value) return ($('autherr').textContent = '비밀번호 확인이 일치하지 않아요.');
+    if (body.password !== $('password2').value) return ($('autherr').textContent = '비밀번호 확인이 일치하지 않습니다.');
   }
   $('authbtn').disabled = true; $('autherr').textContent = '';
   try {
@@ -189,14 +187,14 @@ function startChat(user) {
   renderMe();
   socket = io();
   socket.on('connect', () => { banner(''); if (cur) join(cur); });
-  socket.on('kicked', k => { kickedNote = `관리자(${k.by})가 계정을 강퇴했어요.`; });
+  socket.on('kicked', k => { kickedNote = `관리자(${k.by})가 계정을 강퇴했습니다.`; });
   socket.on('disconnect', reason => {
     if (kickedNote) { const n = kickedNote; kickedNote = ''; return $('logout').onclick().then(() => { $('autherr').textContent = n; }); }
-    if (reason !== 'io client disconnect') banner('연결이 끊겼어요. 다시 연결하는 중…');
+    if (reason !== 'io client disconnect') banner('연결이 끊겼습니다. 다시 연결하는 중…');
   });
   socket.on('connect_error', err => {
     if (err.message === 'unauthorized') { socket.disconnect(); $('logout').onclick(); }
-    else banner('서버에 연결할 수 없어요. 다시 시도하는 중…');
+    else banner('서버에 연결할 수 없습니다. 다시 시도하는 중…');
   });
   socket.on('users', list => {
     users = Object.fromEntries(list.map(u => [u.id, u]));
@@ -215,7 +213,7 @@ function startChat(user) {
   socket.on('groupDeleted', g => {
     delete unread[g.channelId];
     if (g.channelId === cur) {
-      banner(`'${g.name}' 채팅방이 삭제됐어요.`);
+      banner(`'${g.name}' 채팅방이 삭제되었습니다.`);
       goHome(g.channelId);
     }
   });
@@ -223,7 +221,7 @@ function startChat(user) {
   socket.on('userGone', g => {
     for (const id of g.dms || []) delete unread[id];
     if (cur && (g.dms || []).includes(cur)) {
-      banner(`상대가 탈퇴해서 1:1 대화가 사라졌어요.`);
+      banner(`상대가 탈퇴해서 1:1 대화가 사라졌습니다.`);
       goHome(cur, { stay: view === 'tl' });
     } else if (cur) {
       msgs = msgs.filter(m => m.user_id !== g.userId); reads.delete(g.userId); renderLog();
@@ -232,7 +230,7 @@ function startChat(user) {
   });
   socket.on('config', c => {
     $('signup-set').hidden = false; $('signup-open').checked = c.signupOpen;
-    $('signup-state').textContent = c.signupOpen ? '켜짐 · 누구나 가입할 수 있어요' : '꺼짐 · 새로 가입할 수 없어요';
+    $('signup-state').textContent = c.signupOpen ? '켜짐 · 누구나 가입할 수 있습니다' : '꺼짐 · 새로 가입할 수 없습니다';
   });
   socket.on('last', p => {
     if (!lastOf[p.channelId] || lastOf[p.channelId].id < p.id) { lastOf[p.channelId] = { id: p.id, text: p.text, ts: p.ts }; renderSide(); }
@@ -270,7 +268,7 @@ function startChat(user) {
 }
 
 function keepLast(list) {
-  // 서버가 보낸 목록이 가장 정확해요 (지워진 메시지도 반영)
+  // 서버가 보낸 목록이 가장 정확합니다 (지워진 메시지도 반영)
   for (const c of list) { if (c.last_id) lastOf[c.id] = { id: c.last_id, text: c.last_text, ts: c.last_ts }; else delete lastOf[c.id]; }
 }
 let started = false;
@@ -290,7 +288,6 @@ function join(id, { stay = false, open = true } = {}) {
   cur = id; msgs = []; fresh.clear(); typers.clear(); reads = new Map();
   $('form').hidden = false;
   unread[id] = 0;
-  closeStickers();
   if (!stay && view !== 'chat') setView('chat');
   if (open && !stay) $('app').classList.add('inroom');
   closeMenu();
@@ -310,7 +307,7 @@ function join(id, { stay = false, open = true } = {}) {
 // 관리자가 남의 대화를 열람할 때는 읽기 전용
 function setReadonly(on) {
   readonly = on;
-  $('msg').disabled = on; $('stk-btn').disabled = on;
+  $('msg').disabled = on;
   $('msg').placeholder = on ? '관리자 열람 중 · 읽기 전용' : '메시지 입력';
   grow();
 }
@@ -402,7 +399,7 @@ function renderSide() {
       `<span class="pwrap">${avatar(u.id, 'pav')}${on ? '<i class="on-dot"></i>' : ''}</span>` +
       `<span class="pn">${esc(u.nickname)}${u.bio ? `<small>${esc(u.bio)}</small>` : ''}</span>` +
       `${on ? '<span class="onl">접속 중</span>' : ''}</button></li>`;
-  }).join('') || '<li class="hint">아직 친구가 없어요. 주소를 알려 주고 가입하라고 해 보세요!</li>';
+  }).join('') || '<li class="hint">아직 친구가 없습니다. 주소를 알려 주고 가입하라고 해 보세요!</li>';
 }
 
 function renderHeader() {
@@ -458,8 +455,8 @@ $('signup-open').addEventListener('change', async e => {
   try { await api('/api/admin/signup', 'POST', { open }); }
   catch (err) { e.target.checked = !open; banner(err.message); }
 });
-$('rail-logout').onclick = () => { if (window.confirm('로그아웃할까요?')) $('logout').onclick(); };
-$('back-list').onclick = () => { $('app').classList.remove('inroom'); closeStickers(); renderSide(); };
+$('rail-logout').onclick = () => { if (window.confirm('로그아웃하시겠습니까?')) $('logout').onclick(); };
+$('back-list').onclick = () => { $('app').classList.remove('inroom'); renderSide(); };
 
 // 그룹 멤버 보기 (이름을 누르면 프로필)
 function openMembers() {
@@ -482,10 +479,6 @@ function readCount(m) {
   return n;
 }
 
-function stickerImg(id) {
-  const s = stickers.find(s => s.id === id);
-  return `<img class="stk" src="/stickers/${encodeURIComponent(id)}.svg" alt="스티커: ${esc(s?.label || id)}" width="140" height="140">`;
-}
 
 function renderLog(jump) {
   if (!me || !cur) return;
@@ -493,10 +486,10 @@ function renderLog(jump) {
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 120;
   const r = curRoom();
   const watched = r && r.type !== 'public';
-  const notice = watched ? `<p class="watch">이 대화는 운영을 위해 관리자가 볼 수 있어요.</p>` : '';
+  const notice = watched ? `<p class="watch">이 대화는 운영을 위해 관리자가 볼 수 있습니다.</p>` : '';
   if (!msgs.length) {
     log.innerHTML = notice + `<div class="empty">` +
-      (r?.type === 'dm' ? `${esc(nick(r.other))} 님과의 1:1 대화예요.` : '아직 메시지가 없어요.') + '</div>';
+      (r?.type === 'dm' ? `${esc(nick(r.other))} 님과의 1:1 대화입니다.` : '아직 메시지가 없습니다.') + '</div>';
     return;
   }
   const isDM = r?.type === 'dm' || r?.type === 'admin-dm';
@@ -508,8 +501,9 @@ function renderLog(jump) {
     const mine = m.user_id === me.id, cont = m.user_id === lastBy && m.ts - lastTs < 5 * 60e3;
     const rc = mine ? readCount(m) : 0;
     const canDel = mine || me.isAdmin;
-    const body = m.kind === 'sticker' ? stickerImg(m.text) : `<div class="b">${esc(m.text)}</div>`;
-    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${m.kind === 'sticker' ? ' sticker' : ''}${fresh.has(m.id) ? ' new' : ''}">` +
+    // 예전에 보낸 스티커는 그림 대신 '(스티커)'로만 보여요
+    const body = m.kind === 'sticker' ? `<div class="b old-stk">(스티커)</div>` : `<div class="b">${esc(m.text)}</div>`;
+    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${fresh.has(m.id) ? ' new' : ''}">` +
       (mine ? '' : `<button class="avbtn${cont ? ' gap' : ''}" data-user="${m.user_id}" tabindex="${cont ? -1 : 0}" aria-label="${esc(nick(m.user_id))} 프로필">${avatar(m.user_id)}</button>`) +
       `<div class="col">${!mine && !cont ? `<div class="who">${esc(nick(m.user_id))}</div>` : ''}` +
       `<div class="line">${body}<span class="meta">` +
@@ -523,8 +517,6 @@ function renderLog(jump) {
   log.innerHTML = html;
   if (jump || near || msgs.at(-1)?.user_id === me.id) {
     log.scrollTop = log.scrollHeight;
-    // 스티커 그림이 늦게 뜨면 다시 맨 아래로
-    log.querySelectorAll('img.stk').forEach(i => i.complete || i.addEventListener('load', () => { log.scrollTop = log.scrollHeight; }, { once: true }));
   }
 }
 
@@ -532,26 +524,10 @@ function renderTyping() {
   const now = Date.now();
   for (const [k, until] of typers) if (until < now) typers.delete(k);
   const names = [...typers.keys()].map(nick);
-  $('typing').textContent = names.length ? `${names.slice(0, 3).join(', ')} 님이 입력하고 있어요…` : '';
+  $('typing').textContent = names.length ? `${names.slice(0, 3).join(', ')} 님이 입력하고 있습니다…` : '';
 }
 setInterval(renderTyping, 1500);
 
-// ---------- 스티커 ----------
-function renderStickers() {
-  $('stk-panel').innerHTML = stickers.map(s =>
-    `<button type="button" data-stk="${esc(s.id)}" aria-label="${esc(s.label)} 스티커 보내기"><img src="/stickers/${encodeURIComponent(s.id)}.svg" alt="" width="80" height="80" loading="lazy"></button>`).join('');
-}
-function closeStickers() { $('stk-panel').hidden = true; $('stk-btn').setAttribute('aria-expanded', 'false'); $('stk-btn').classList.remove('on'); }
-$('stk-btn').onclick = () => {
-  const open = $('stk-panel').hidden;
-  $('stk-panel').hidden = !open; $('stk-btn').setAttribute('aria-expanded', String(open)); $('stk-btn').classList.toggle('on', open);
-};
-$('stk-panel').addEventListener('click', e => {
-  const b = e.target.closest('[data-stk]');
-  if (!b || !socket || readonly) return;
-  socket.emit('sticker', { channelId: cur, sticker: b.dataset.stk }, r => { if (r?.error) banner(r.error); else closeStickers(); });
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stk-panel').hidden) closeStickers(); });
 
 // ---------- 클릭 ----------
 $('app').addEventListener('click', e => {
@@ -562,7 +538,6 @@ $('app').addEventListener('click', e => {
   if (ch) return join(Number(ch.dataset.ch));
   const u = e.target.closest('[data-user]');
   if (u) return openCard(Number(u.dataset.user));
-  if (e.target.closest('#log')) closeStickers();
 });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#timeline') { if (view !== 'tl') setView('tl'); return; }
@@ -575,8 +550,8 @@ function deleteGroup() {
   if (!r) return;
   const everyone = r.type === 'public' && !r.created_by;
   const msg = everyone
-    ? `'${r.name}' 전체 채팅방을 삭제할까요?\n모든 사람의 메시지가 함께 지워지고 되돌릴 수 없어요.\n(그룹 만들기에서 '전체 채팅방'을 골라 다시 만들 수 있어요)`
-    : `'${r.name}' 그룹 채팅을 삭제할까요?\n모든 메시지가 함께 지워지고 되돌릴 수 없어요.`;
+    ? `'${r.name}' 전체 채팅방을 삭제하시겠습니까?\n모든 사람의 메시지가 함께 지워지고 되돌릴 수 없습니다.\n(그룹 만들기에서 '전체 채팅방'을 골라 다시 만들 수 있습니다)`
+    : `'${r.name}' 그룹 채팅을 삭제하시겠습니까?\n모든 메시지가 함께 지워지고 되돌릴 수 없습니다.`;
   if (!window.confirm(msg)) return;
   socket.emit('deleteGroup', r.id, res => { if (res?.error) banner(res.error); });
 }
@@ -584,7 +559,7 @@ function deleteGroup() {
 function leaveGroup() {
   const r = curRoom();
   if (!r || r.type !== 'private') return;
-  if (!window.confirm(`'${r.name}' 그룹 채팅에서 나갈까요? 다시 들어오려면 초대를 받아야 해요.`)) return;
+  if (!window.confirm(`'${r.name}' 그룹 채팅에서 나가시겠습니까? 다시 들어오려면 초대를 받아야 합니다.`)) return;
   socket.emit('leave', r.id, res => { if (res?.error) banner(res.error); else goHome(r.id); });
 }
 
@@ -598,7 +573,7 @@ function openPicker({ title, okLabel, people, selected = [], nameField = false, 
   $('picker-name-wrap').hidden = !nameField; $('picker-name').value = '';
   $('picker-list').innerHTML = people.length ? people.map(u =>
     `<li><label><input type="checkbox" value="${u.id}"${selected.includes(u.id) ? ' checked' : ''}>${avatar(u.id, 'pav')}<span>${esc(u.nickname)}</span></label></li>`).join('')
-    : '<li class="hint">고를 수 있는 친구가 없어요.</li>';
+    : '<li class="hint">고를 수 있는 친구가 없습니다.</li>';
   $('picker-err').textContent = '';
   pickerSubmit = onSubmit;
   pk.showModal();
@@ -673,8 +648,8 @@ $('card-btns').addEventListener('click', e => {
 });
 async function kickUser(id) {
   const name = nick(id);
-  if (!window.confirm(`${name} 님을 강퇴할까요?\n계정과 메시지·글·1:1 대화가 모두 지워지고 되돌릴 수 없어요.`)) return;
-  try { await api('/api/admin/kick', 'POST', { userId: id }); banner(`${name} 님을 강퇴했어요.`); }
+  if (!window.confirm(`${name} 님을 강퇴하시겠습니까?\n계정과 메시지·글·1:1 대화가 모두 지워지고 되돌릴 수 없습니다.`)) return;
+  try { await api('/api/admin/kick', 'POST', { userId: id }); banner(`${name} 님을 강퇴했습니다.`); }
   catch (err) { banner(err.message); }
 }
 $('card-close').onclick = () => card.close();
@@ -761,7 +736,7 @@ $('leave-form').addEventListener('submit', async e => {
     await api('/api/account/delete', 'POST', { password });
     leaveDlg.close();
     await $('logout').onclick();
-    $('autherr').textContent = '탈퇴가 끝났어요. 그동안 고마웠어요!';
+    $('autherr').textContent = '탈퇴가 끝났습니다. 그동안 감사했습니다.';
   } catch (err) { $('leave-err').textContent = err.message; }
   finally { $('leave-ok').disabled = false; }
 });

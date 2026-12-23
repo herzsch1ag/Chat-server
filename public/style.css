@@ -131,19 +131,7 @@ dialog::backdrop{background:#0007}
 #title .lock{width:14px;height:14px}
 .watch{align-self:center;font-size:12px;color:light-dark(#1f2d44,#aab3bf);background:#ffffff59;border-radius:8px;padding:4px 10px;margin:4px 0 6px;text-align:center}
 .sys{align-self:center;font-size:12px;color:#fff;background:#0000002e;border-radius:99px;padding:3px 12px;margin:8px 0}
-.empty img{display:block;margin:0 auto 8px}
 .note{font-size:12px;color:var(--mute);margin:0;line-height:1.5}
-/* 스티커 메시지: 말풍선 없이 그림만 */
-.stk{display:block;width:140px;height:140px}
-.row.sticker .b::before{display:none}
-/* 스티커 고르기 */
-.stk-btn{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:none;color:var(--mute);display:grid;place-items:center}
-.stk-btn:hover,.stk-btn.on{color:var(--green);background:var(--hover)}
-.stk-btn:disabled{opacity:.4;cursor:default;background:none;color:var(--mute)}
-.stk-panel{background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;padding:10px clamp(12px,3vw,20px);max-height:220px;overflow-y:auto}
-.stk-panel button{background:none;border:0;border-radius:12px;padding:4px;display:grid;place-items:center;min-height:84px}
-.stk-panel button:hover{background:var(--hover)}
-.stk-panel img{width:76px;height:76px}
 /* 초대 창 */
 #invite-form{display:grid;gap:12px;padding:22px}
 #invite-form h2{margin:0;font-size:17px}
@@ -151,7 +139,6 @@ dialog::backdrop{background:#0007}
 .pick label{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:10px;cursor:pointer;min-height:48px}
 .pick label:hover{background:var(--hover)}
 .pick input{width:20px;height:20px;accent-color:var(--green);flex:none}
-@media(max-width:760px){.stk{width:120px;height:120px}}
 
 /* ---------- 위쪽 탭 · 그룹 채팅 ---------- */
 .back{background:none;border:0;width:40px;height:40px;display:grid;place-items:center;margin-left:-8px;border-radius:50%}
@@ -190,7 +177,6 @@ dialog::backdrop{background:#0007}
 #c-post{margin-left:auto}
 #compose .err{margin:8px 0 0 52px}
 .tl-empty{text-align:center;color:var(--mute);padding:40px 0;font-size:14px}
-.tl-empty img{display:block;margin:0 auto 8px}
 .more{justify-self:center;padding:0 24px}
 .p-head{display:flex;align-items:center;gap:10px}
 .p-head .av{width:42px;height:42px}
@@ -367,3 +353,6 @@ main{grid-row:1;height:auto;min-height:0;display:none}
 .admin-set input:checked::after{transform:translateX(18px)}
 .closed{margin:4px 0 0;padding:14px;border-radius:12px;background:var(--field);text-align:center;font-size:14px;line-height:1.6}
 @media(max-width:760px){.rail-out{display:none}}
+
+.old-stk{color:var(--mute);font-style:italic}
+.composer{padding-left:clamp(14px,3vw,22px)}

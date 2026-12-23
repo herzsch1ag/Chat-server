@@ -20,7 +20,6 @@ const SESSION_DAYS = 30;
 const COOKIE = 'sid';
 // 관리자 아이디 (쉼표로 여러 명): 예) ADMIN_USERNAMES=myid,friend
 const ADMINS = new Set((process.env.ADMIN_USERNAMES || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean));
-const STICKERS = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'stickers', 'stickers.json'), 'utf8')).map(s => s.id));
 
 // ---------- 데이터베이스 ----------
 fs.mkdirSync(AVATAR_DIR, { recursive: true });
@@ -74,7 +73,7 @@ if (!hasCol('channels', 'type')) db.exec("ALTER TABLE channels ADD COLUMN type T
 if (!hasCol('users', 'bio')) db.exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
 if (!hasCol('channels', 'title')) db.exec('ALTER TABLE channels ADD COLUMN title TEXT');
 if (!hasCol('messages', 'kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
-// 처음 한 번만 '일반' 방을 만들어요. (관리자가 지우면 다시 생기지 않아요)
+// 처음 한 번만 '일반' 방을 만들어요. (관리자가 지우면 다시 생기지 않습니다)
 db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
 if (!db.prepare("SELECT 1 FROM meta WHERE key = 'seeded'").get()) {
   if (!db.prepare("SELECT 1 FROM channels WHERE type = 'public' LIMIT 1").get())
@@ -188,7 +187,7 @@ function setCookie(req, res, token, maxAgeSec) {
 }
 function requireUser(req, res, next) {
   const u = userFromCookie(req.headers.cookie);
-  if (!u) return res.status(401).json({ error: '로그인이 필요해요.' });
+  if (!u) return res.status(401).json({ error: '로그인이 필요합니다.' });
   req.user = u;
   next();
 }
@@ -219,7 +218,7 @@ const json = express.json({ limit: '10kb' });
 const signupOpen = () => db.prepare("SELECT value FROM meta WHERE key = 'signup_closed'").get()?.value !== '1';
 app.get('/api/config', (req, res) => res.json({ signupOpen: signupOpen() }));
 app.post('/api/admin/signup', json, requireUser, (req, res) => {
-  if (!isAdmin(req.user)) return res.status(403).json({ error: '관리자만 바꿀 수 있어요.' });
+  if (!isAdmin(req.user)) return res.status(403).json({ error: '관리자만 바꿀 수 있습니다.' });
   const open = !!req.body?.open;
   db.prepare("INSERT INTO meta (key, value) VALUES ('signup_closed', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(open ? '0' : '1');
   io.to('admins').emit('config', { signupOpen: open });
@@ -227,15 +226,15 @@ app.post('/api/admin/signup', json, requireUser, (req, res) => {
 });
 
 app.post('/api/signup', json, (req, res) => {
-  if (!signupOpen()) return res.status(403).json({ error: '지금은 가입 신청 기간이 아니에요. 일상 2일 차부터 회원가입이 가능해요.' });
-  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
+  if (!signupOpen()) return res.status(403).json({ error: '지금은 가입 신청 기간이 아닙니다. 일상 2일 차부터 회원가입이 가능합니다.' });
+  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많습니다. 잠시 후 다시 해 주세요.' });
   const { username, password } = req.body || {};
   const nickname = cleanNick(req.body?.nickname);
-  if (!USERNAME_RE.test(username || '')) return res.status(400).json({ error: '아이디는 영문, 숫자, _ 로 3~20자예요.' });
+  if (!USERNAME_RE.test(username || '')) return res.status(400).json({ error: '아이디는 영문, 숫자, _ 로 3~20자입니다.' });
   if (typeof password !== 'string' || password.length < 8 || password.length > 100)
-    return res.status(400).json({ error: '비밀번호는 8자 이상이어야 해요.' });
+    return res.status(400).json({ error: '비밀번호는 8자 이상이어야 합니다.' });
   if (!nickname) return res.status(400).json({ error: '닉네임을 입력해 주세요.' });
-  if (q.userByName.get(username)) return res.status(409).json({ error: '이미 사용 중인 아이디예요.' });
+  if (q.userByName.get(username)) return res.status(409).json({ error: '이미 사용 중인 아이디입니다.' });
   const salt = crypto.randomBytes(16).toString('hex');
   const r = q.addUser.run(username, nickname, hashPassword(password, salt), salt, Date.now());
   const id = Number(r.lastInsertRowid);
@@ -250,14 +249,14 @@ app.post('/api/signup', json, (req, res) => {
 });
 
 app.post('/api/login', json, (req, res) => {
-  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
+  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많습니다. 잠시 후 다시 해 주세요.' });
   const { username, password } = req.body || {};
   const u = typeof username === 'string' ? q.userByName.get(username) : null;
   const pw = typeof password === 'string' ? password : '';
   // 없는 아이디여도 같은 시간이 걸리도록 해시를 계산합니다.
   const hash = hashPassword(pw, u ? u.salt : DUMMY_SALT);
   if (!u || !crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(u.pass_hash, 'hex')))
-    return res.status(401).json({ error: '아이디 또는 비밀번호가 맞지 않아요.' });
+    return res.status(401).json({ error: '아이디 또는 비밀번호가 맞지 않습니다.' });
   setCookie(req, res, createSession(u.id), SESSION_DAYS * 86400);
   res.json({ user: withRole(q.userById.get(u.id)) });
 });
@@ -287,10 +286,10 @@ app.patch('/api/profile', json, requireUser, (req, res) => {
 // 프로필 사진: 브라우저에서 256x256 JPEG로 줄여서 보냅니다.
 app.post('/api/avatar', express.json({ limit: '400kb' }), requireUser, (req, res) => {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.image || ''));
-  if (!m) return res.status(400).json({ error: '사진 형식이 올바르지 않아요.' });
+  if (!m) return res.status(400).json({ error: '사진 형식이 올바르지 않습니다.' });
   const buf = Buffer.from(m[1], 'base64');
   if (buf.length > 250 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff)
-    return res.status(400).json({ error: '사진 형식이 올바르지 않아요.' });
+    return res.status(400).json({ error: '사진 형식이 올바르지 않습니다.' });
   const file = `${req.user.id}-${crypto.randomBytes(6).toString('hex')}.jpg`;
   fs.writeFileSync(path.join(AVATAR_DIR, file), buf);
   if (req.user.avatar && /^[\w-]+\.jpg$/.test(req.user.avatar)) fs.rm(path.join(AVATAR_DIR, req.user.avatar), () => {});
@@ -307,7 +306,7 @@ app.delete('/api/avatar', requireUser, (req, res) => {
 });
 
 // 회원 탈퇴: 비밀번호를 한 번 더 확인하고, 이 사람의 모든 기록을 지웁니다.
-// - 메시지·글·댓글·좋아요·사진, 1:1 대화방(상대 메시지 포함)이 사라져요.
+// - 메시지·글·댓글·좋아요·사진, 1:1 대화방(상대 메시지 포함)이 사라집니다.
 // - 내가 만든 그룹은 남은 멤버 중 가장 먼저 들어온 사람에게 넘기고, 남은 사람이 없으면 지워요.
 const delQ = {
   myGroups: db.prepare("SELECT id, type FROM channels WHERE created_by = ? AND type IN ('public', 'private')"),
@@ -333,7 +332,7 @@ function deleteAccount(uid, kickedBy = null) {
       goneDms.push(d.id);
       q.delChannel.run(d.id);
     }
-    delQ.delUser.run(uid); // 세션·메시지·멤버·읽음·글·댓글·좋아요도 함께 지워져요
+    delQ.delUser.run(uid); // 세션·메시지·멤버·읽음·글·댓글·좋아요도 함께 지워집니다
     db.exec('COMMIT');
   } catch (e) { db.exec('ROLLBACK'); throw e; }
   const okFile = f => f && /^[\w-]+\.jpg$/.test(f);
@@ -350,22 +349,22 @@ function deleteAccount(uid, kickedBy = null) {
   broadcastOnline();
 }
 app.post('/api/account/delete', json, requireUser, (req, res) => {
-  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
+  if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많습니다. 잠시 후 다시 해 주세요.' });
   const full = q.userByName.get(req.user.username);
   const pw = typeof req.body?.password === 'string' ? req.body.password : '';
   const hash = hashPassword(pw, full.salt);
   if (!crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(full.pass_hash, 'hex')))
-    return res.status(401).json({ error: '비밀번호가 맞지 않아요.' });
+    return res.status(401).json({ error: '비밀번호가 맞지 않습니다.' });
   deleteAccount(full.id);
   setCookie(req, res, '', 0);
   res.json({ ok: true });
 });
-// 관리자 강퇴: 그 사람의 계정과 기록을 탈퇴와 똑같이 지워요. 관리자끼리는 강퇴할 수 없어요.
+// 관리자 강퇴: 그 사람의 계정과 기록을 탈퇴와 똑같이 지워요. 관리자끼리는 강퇴할 수 없습니다.
 app.post('/api/admin/kick', json, requireUser, (req, res) => {
-  if (!isAdmin(req.user)) return res.status(403).json({ error: '관리자만 강퇴할 수 있어요.' });
+  if (!isAdmin(req.user)) return res.status(403).json({ error: '관리자만 강퇴할 수 있습니다.' });
   const t = q.userById.get(Number(req.body?.userId));
-  if (!t) return res.status(404).json({ error: '이미 없는 사람이에요.' });
-  if (t.id === req.user.id || isAdmin(t)) return res.status(400).json({ error: '관리자는 강퇴할 수 없어요.' });
+  if (!t) return res.status(404).json({ error: '이미 없는 사람입니다.' });
+  if (t.id === req.user.id || isAdmin(t)) return res.status(400).json({ error: '관리자는 강퇴할 수 없습니다.' });
   deleteAccount(t.id, req.user.nickname);
   res.json({ ok: true });
 });
@@ -404,7 +403,7 @@ function post(ch, uid, kind, text) {
   if (ch.type === 'public') io.emit('ping', ping);
   else {
     for (const { user_id } of q.members.all(ch.id)) io.to('user:' + user_id).emit('ping', ping);
-    io.to('admins').emit('last', ping); // 관리자 목록의 미리보기만 새로 고침 (안 읽음 수는 늘리지 않아요)
+    io.to('admins').emit('last', ping); // 관리자 목록의 미리보기만 새로 고침 (안 읽음 수는 늘리지 않습니다)
   }
   if (ch.type === 'dm') { for (const { user_id } of q.members.all(ch.id)) sendDms(user_id); sendAllDms(); }
 }
@@ -437,7 +436,7 @@ io.on('connection', socket => {
   socket.on('join', (channelId, ack) => {
     const ch = q.channelById.get(Number(channelId));
     const a = access(user(), ch);
-    if (!a.read) return cb(ack)({ error: '들어갈 수 없는 대화방이에요.' });
+    if (!a.read) return cb(ack)({ error: '들어갈 수 없는 대화방입니다.' });
     for (const r of socket.rooms) if (r.startsWith('ch:')) socket.leave(r);
     socket.join('ch:' + ch.id);
     online.get(uid)?.set(socket.id, ch.type === 'public' ? ch.id : null);
@@ -448,18 +447,9 @@ io.on('connection', socket => {
   socket.on('message', (payload, ack) => {
     const text = String(payload?.text ?? '').trim().slice(0, 2000);
     const ch = q.channelById.get(Number(payload?.channelId));
-    if (!text || !access(user(), ch).write) return cb(ack)({ error: '이 대화방에는 메시지를 보낼 수 없어요.' });
-    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있어요. 잠시만요.' });
+    if (!text || !access(user(), ch).write) return cb(ack)({ error: '이 대화방에는 메시지를 보낼 수 없습니다.' });
+    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 잠시 후 다시 시도해 주세요.' });
     post(ch, uid, 'text', text);
-    cb(ack)({ ok: true });
-  });
-
-  socket.on('sticker', (payload, ack) => {
-    const id = String(payload?.sticker ?? '');
-    const ch = q.channelById.get(Number(payload?.channelId));
-    if (!STICKERS.has(id) || !access(user(), ch).write) return cb(ack)({ error: '스티커를 보낼 수 없어요.' });
-    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있어요. 잠시만요.' });
-    post(ch, uid, 'sticker', id);
     cb(ack)({ ok: true });
   });
 
@@ -478,10 +468,10 @@ io.on('connection', socket => {
   socket.on('delete', (id, ack) => {
     const m = q.msgById.get(Number(id));
     const u = user();
-    if (!m) return cb(ack)({ error: '이미 지워진 메시지예요.' });
+    if (!m) return cb(ack)({ error: '이미 지워진 메시지입니다.' });
     const mine = m.user_id === uid;
     if (!mine && !(isAdmin(u) && access(u, q.channelById.get(m.channel_id)).read))
-      return cb(ack)({ error: '내 메시지만 지울 수 있어요.' });
+      return cb(ack)({ error: '내 메시지만 지울 수 있습니다.' });
     q.delMsg.run(m.id);
     io.to('ch:' + m.channel_id).emit('deleted', m.id);
     cb(ack)({ ok: true });
@@ -498,23 +488,23 @@ io.on('connection', socket => {
     const title = String(payload?.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
     if (!title) return cb(ack)({ error: '그룹 이름을 입력해 주세요.' });
     if (payload?.everyone) {
-      if (!isAdmin(user())) return cb(ack)({ error: '전체 채팅방은 관리자만 만들 수 있어요.' });
-      if (q.groupCount.get().n >= 300) return cb(ack)({ error: '채팅방을 더 만들 수 없어요.' });
+      if (!isAdmin(user())) return cb(ack)({ error: '전체 채팅방은 관리자만 만들 수 있습니다.' });
+      if (q.groupCount.get().n >= 300) return cb(ack)({ error: '채팅방을 더 만들 수 없습니다.' });
       const id = Number(db.prepare("INSERT INTO channels (name, title, created_by, created_at, type) VALUES (?, ?, NULL, ?, 'public')")
         .run('p:' + crypto.randomBytes(8).toString('hex'), title, Date.now()).lastInsertRowid);
-      post({ id, type: 'public' }, uid, 'system', `${user().nickname} 님이 전체 채팅방을 만들었어요.`);
+      post({ id, type: 'public' }, uid, 'system', `${user().nickname} 님이 전체 채팅방을 만들었습니다.`);
       sendChannelsToAll();
       return cb(ack)({ id });
     }
     const ids = [...new Set((Array.isArray(payload?.members) ? payload.members : []).map(Number))]
       .filter(i => i !== uid && q.userById.get(i));
     if (!ids.length) return cb(ack)({ error: '함께할 친구를 한 명 이상 골라 주세요.' });
-    if (q.groupCount.get().n >= 300) return cb(ack)({ error: '그룹 채팅을 더 만들 수 없어요.' });
+    if (q.groupCount.get().n >= 300) return cb(ack)({ error: '그룹 채팅을 더 만들 수 없습니다.' });
     const id = Number(q.addGroup.run('g:' + crypto.randomBytes(8).toString('hex'), title, uid, Date.now()).lastInsertRowid);
     q.addMember.run(id, uid);
     for (const i of ids) q.addMember.run(id, i);
     const names = ids.map(i => q.userById.get(i).nickname).join(', ');
-    post({ id, type: 'private' }, uid, 'system', `${user().nickname} 님이 ${names} 님과 그룹 채팅을 만들었어요.`);
+    post({ id, type: 'private' }, uid, 'system', `${user().nickname} 님이 ${names} 님과 그룹 채팅을 만들었습니다.`);
     sendChannelsToAll();
     cb(ack)({ id });
   });
@@ -522,29 +512,29 @@ io.on('connection', socket => {
   // 그룹 채팅에 사람 초대: { channelId, userIds: [] }
   socket.on('invite', (payload, ack) => {
     const ch = q.channelById.get(Number(payload?.channelId));
-    if (!ch || ch.type !== 'private' || !access(user(), ch).read) return cb(ack)({ error: '초대할 수 없는 그룹이에요.' });
+    if (!ch || ch.type !== 'private' || !access(user(), ch).read) return cb(ack)({ error: '초대할 수 없는 그룹입니다.' });
     const ids = (Array.isArray(payload?.userIds) ? payload.userIds : []).map(Number).filter(i => q.userById.get(i));
     const added = ids.filter(i => !q.isMember.get(ch.id, i));
     if (!added.length) return cb(ack)({ error: '초대할 사람을 골라 주세요.' });
     for (const i of added) q.addMember.run(ch.id, i);
     const names = added.map(i => q.userById.get(i).nickname).join(', ');
-    post(ch, uid, 'system', `${user().nickname} 님이 ${names} 님을 초대했어요.`);
+    post(ch, uid, 'system', `${user().nickname} 님이 ${names} 님을 초대했습니다.`);
     sendChannelsToAll();
     cb(ack)({ ok: true });
   });
 
-  // 그룹 채팅 삭제: 만든 사람 또는 관리자. 전체 채팅방(만든 사람 없음)은 지울 수 없어요.
+  // 그룹 채팅 삭제: 만든 사람 또는 관리자. 전체 채팅방(만든 사람 없음)은 지울 수 없습니다.
   socket.on('deleteGroup', (channelId, ack) => {
     const ch = q.channelFull.get(Number(channelId));
     const u = user();
-    if (!ch || ch.type === 'dm') return cb(ack)({ error: '지울 수 없는 대화방이에요.' });
-    if (ch.created_by == null && !isAdmin(u)) return cb(ack)({ error: '전체 채팅방은 관리자만 지울 수 있어요.' });
-    if (ch.created_by !== uid && !isAdmin(u)) return cb(ack)({ error: '그룹을 만든 사람이나 관리자만 지울 수 있어요.' });
+    if (!ch || ch.type === 'dm') return cb(ack)({ error: '지울 수 없는 대화방입니다.' });
+    if (ch.created_by == null && !isAdmin(u)) return cb(ack)({ error: '전체 채팅방은 관리자만 지울 수 있습니다.' });
+    if (ch.created_by !== uid && !isAdmin(u)) return cb(ack)({ error: '그룹을 만든 사람이나 관리자만 지울 수 있습니다.' });
     const members = q.members.all(ch.id).map(r => r.user_id);
     const info = { channelId: ch.id, name: ch.name, by: u.nickname };
     io.to('ch:' + ch.id).emit('groupDeleted', info);
     for (const m of members) io.to('user:' + m).emit('groupDeleted', info);
-    q.delChannel.run(ch.id); // 메시지·멤버·읽음 기록도 함께 지워져요
+    q.delChannel.run(ch.id); // 메시지·멤버·읽음 기록도 함께 지워집니다
     io.in('ch:' + ch.id).socketsLeave('ch:' + ch.id);
     sendChannelsToAll();
     cb(ack)({ ok: true });
@@ -553,8 +543,8 @@ io.on('connection', socket => {
   // 그룹 채팅 나가기
   socket.on('leave', (channelId, ack) => {
     const ch = q.channelById.get(Number(channelId));
-    if (!ch || ch.type !== 'private' || !q.isMember.get(ch.id, uid)) return cb(ack)({ error: '나갈 수 없는 그룹이에요.' });
-    post(ch, uid, 'system', `${user().nickname} 님이 나갔어요.`);
+    if (!ch || ch.type !== 'private' || !q.isMember.get(ch.id, uid)) return cb(ack)({ error: '나갈 수 없는 그룹입니다.' });
+    post(ch, uid, 'system', `${user().nickname} 님이 나갔습니다.`);
     q.delMember.run(ch.id, uid);
     socket.leave('ch:' + ch.id);
     sendChannelsToAll();
@@ -564,7 +554,7 @@ io.on('connection', socket => {
   // 1:1 대화 열기 (없으면 만들기)
   socket.on('openDM', (otherId, ack) => {
     const other = q.userById.get(Number(otherId));
-    if (!other || other.id === uid) return cb(ack)({ error: '대화할 수 없는 사람이에요.' });
+    if (!other || other.id === uid) return cb(ack)({ error: '대화할 수 없는 사람입니다.' });
     const [a, b] = [uid, other.id].sort((x, y) => x - y);
     const name = `dm:${a}:${b}`;
     let ch = q.dmByName.get(name);
@@ -589,5 +579,5 @@ require('./timeline')({ app, io, db, json, requireUser, isAdmin, DATA_DIR });
 
 server.listen(PORT, () => {
   console.log(`채팅 서버 실행 중: http://localhost:${PORT}`);
-  console.log(ADMINS.size ? `관리자: ${[...ADMINS].join(', ')}` : '관리자 없음 (ADMIN_USERNAMES 변수로 지정할 수 있어요)');
+  console.log(ADMINS.size ? `관리자: ${[...ADMINS].join(', ')}` : '관리자 없음 (ADMIN_USERNAMES 변수로 지정할 수 있습니다)');
 });
