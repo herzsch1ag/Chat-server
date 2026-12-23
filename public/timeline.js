@@ -77,8 +77,8 @@ function renderFeed() {
   $('tl-more').hidden = done || !posts.length;
   if (!posts.length) {
     const mine = who === A.me.id;
-    $('feed').innerHTML = `<div class="tl-empty"><img src="/stickers/${who == null || mine ? 'hello' : 'what'}.svg" width="110" height="110" alt="">` +
-      (who == null ? '아직 소식이 없어요.<br>첫 글을 올려 보세요!' : mine ? '아직 올린 글이 없어요.<br>위에서 첫 글을 써 보세요!' : '아직 볼 수 있는 글이 없어요.') + '</div>';
+    $('feed').innerHTML = `<div class="tl-empty">` +
+      (who == null ? '아직 소식이 없어요.' : mine ? '아직 올린 글이 없어요.' : '아직 볼 수 있는 글이 없어요.') + '</div>';
     return;
   }
   $('feed').innerHTML = posts.map(postHTML).join('');

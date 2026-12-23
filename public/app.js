@@ -495,8 +495,8 @@ function renderLog(jump) {
   const watched = r && r.type !== 'public';
   const notice = watched ? `<p class="watch">이 대화는 운영을 위해 관리자가 볼 수 있어요.</p>` : '';
   if (!msgs.length) {
-    log.innerHTML = notice + `<div class="empty"><img src="/stickers/hello.svg" width="120" height="120" alt="">` +
-      (r?.type === 'dm' ? `${esc(nick(r.other))} 님과의 1:1 대화예요.<br>먼저 인사해 보세요!` : '아직 메시지가 없어요.<br>첫 인사를 남겨 보세요!') + '</div>';
+    log.innerHTML = notice + `<div class="empty">` +
+      (r?.type === 'dm' ? `${esc(nick(r.other))} 님과의 1:1 대화예요.` : '아직 메시지가 없어요.') + '</div>';
     return;
   }
   const isDM = r?.type === 'dm' || r?.type === 'admin-dm';
