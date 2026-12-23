@@ -138,6 +138,7 @@ $('logout').onclick = async () => {
   await fetch('/api/logout', { method: 'POST' }).catch(() => {});
   socket?.disconnect(); socket = null; me = null; cur = null; started = false; gotLists = 0; allDms = [];
   for (const k in lastOf) delete lastOf[k];
+  $('signup-set').hidden = true;
   setView('chat'); setTab('chats'); $('app').classList.remove('inroom');
   $('app').hidden = true; $('auth').hidden = false; setMode('login'); loadConfig(); $('username').focus();
 };
@@ -184,6 +185,7 @@ function startChat(user) {
   markTab('chats');
   $('auth').hidden = true; $('app').hidden = false;
   $('admin-sec').hidden = !me.isAdmin;
+  $('signup-set').hidden = true; // 관리자는 서버에서 설정을 받으면 보여요
   renderMe();
   socket = io();
   socket.on('connect', () => { banner(''); if (cur) join(cur); });
@@ -229,6 +231,7 @@ function startChat(user) {
     if (view === 'tl') window.Timeline?.reload(g.userId);
   });
   socket.on('config', c => {
+    if (!me?.isAdmin) return;
     $('signup-set').hidden = false; $('signup-open').checked = c.signupOpen;
     $('signup-state').textContent = c.signupOpen ? '켜짐 · 누구나 가입할 수 있습니다' : '꺼짐 · 새로 가입할 수 없습니다';
   });
