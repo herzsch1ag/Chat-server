@@ -227,7 +227,7 @@ app.post('/api/admin/signup', json, requireUser, (req, res) => {
 });
 
 app.post('/api/signup', json, (req, res) => {
-  if (!signupOpen()) return res.status(403).json({ error: '지금은 새 가입을 받지 않아요. 관리자에게 물어봐 주세요.' });
+  if (!signupOpen()) return res.status(403).json({ error: '지금은 가입 신청 기간이 아니에요. 일상 2일 차부터 회원가입이 가능해요.' });
   if (tooMany(req.ip)) return res.status(429).json({ error: '시도가 너무 많아요. 잠시 후 다시 해 주세요.' });
   const { username, password } = req.body || {};
   const nickname = cleanNick(req.body?.nickname);
