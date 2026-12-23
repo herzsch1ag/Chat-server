@@ -355,4 +355,16 @@ main{grid-row:1;height:auto;min-height:0;display:none}
 @media(max-width:760px){.rail-out{display:none}}
 
 .old-stk{color:var(--mute);font-style:italic}
-.composer{padding-left:clamp(14px,3vw,22px)}
+
+/* 이모티콘 */
+.stk{display:block;width:150px;height:150px;object-fit:contain}
+.row.sticker .b::before{display:none}
+.stk-btn{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.stk-btn:hover,.stk-btn.on{color:var(--green);background:var(--hover)}
+.stk-btn:disabled{opacity:.4;cursor:default;background:none;color:var(--mute)}
+.stk-btn[hidden]{display:none}
+.stk-panel{background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;padding:10px clamp(12px,3vw,20px);max-height:240px;overflow-y:auto}
+.stk-panel button{background:none;border:0;border-radius:12px;padding:4px;display:grid;place-items:center;min-height:96px}
+.stk-panel button:hover{background:var(--hover)}
+.stk-panel img{width:88px;height:88px;object-fit:contain}
+@media(max-width:760px){.stk{width:130px;height:130px}}

@@ -81,7 +81,11 @@ if (!db.prepare("SELECT 1 FROM meta WHERE key = 'seeded'").get()) {
   db.prepare("INSERT INTO meta (key, value) VALUES ('seeded', '1')").run();
 }
 
-const LAST_TEXT = `(SELECT CASE kind WHEN 'sticker' THEN '(스티커)' ELSE text END FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1)`;
+// 이모티콘 목록: public/stickers/stickers.json (그림 파일은 같은 폴더)
+let STICKERS = new Set();
+try { STICKERS = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'stickers', 'stickers.json'), 'utf8')).map(s => s.id)); }
+catch { console.log('이모티콘 목록이 없습니다 (public/stickers/stickers.json)'); }
+const LAST_TEXT = `(SELECT CASE kind WHEN 'sticker' THEN '(이모티콘)' ELSE text END FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1)`;
 const LAST_COLS = `(SELECT MAX(id) FROM messages WHERE channel_id = c.id) AS last_id, ${LAST_TEXT} AS last_text,
   (SELECT ts FROM messages WHERE channel_id = c.id ORDER BY id DESC LIMIT 1) AS last_ts`;
 const q = {
@@ -399,7 +403,7 @@ function post(ch, uid, kind, text) {
   q.setRead.run(ch.id, uid, id); // 내가 보낸 메시지는 읽은 것으로
   io.to('ch:' + ch.id).emit('message', { id, channel_id: ch.id, user_id: uid, kind, text, ts });
   // 목록에 보일 마지막 메시지 미리보기도 함께 보내요.
-  const ping = { channelId: ch.id, userId: uid, id, ts, text: kind === 'sticker' ? '(스티커)' : text.slice(0, 80) };
+  const ping = { channelId: ch.id, userId: uid, id, ts, text: kind === 'sticker' ? '(이모티콘)' : text.slice(0, 80) };
   if (ch.type === 'public') io.emit('ping', ping);
   else {
     for (const { user_id } of q.members.all(ch.id)) io.to('user:' + user_id).emit('ping', ping);
@@ -450,6 +454,15 @@ io.on('connection', socket => {
     if (!text || !access(user(), ch).write) return cb(ack)({ error: '이 대화방에는 메시지를 보낼 수 없습니다.' });
     if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 잠시 후 다시 시도해 주세요.' });
     post(ch, uid, 'text', text);
+    cb(ack)({ ok: true });
+  });
+
+  socket.on('sticker', (payload, ack) => {
+    const id = String(payload?.sticker ?? '');
+    const ch = q.channelById.get(Number(payload?.channelId));
+    if (!STICKERS.has(id) || !access(user(), ch).write) return cb(ack)({ error: '이모티콘을 보낼 수 없습니다.' });
+    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 잠시 후 다시 시도해 주세요.' });
+    post(ch, uid, 'sticker', id);
     cb(ack)({ ok: true });
   });
 

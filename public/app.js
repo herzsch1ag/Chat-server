@@ -17,6 +17,7 @@ let cur = null, msgs = [], online = [], fresh = new Set(), readonly = false;
 let reads = new Map();   // 지금 대화방: userId -> 마지막으로 읽은 메시지 id
 let unread = {};         // channelId -> 안 읽은 수
 let myRead = {};         // channelId -> 내가 서버에 알린 마지막 읽음
+let stickers = [];       // 이모티콘 [{ id, label, file }]
 let tab = 'chats';       // 'friends' | 'chats' | 'tl'
 const lastOf = {};       // channelId -> { id, text, ts } 목록에 보일 마지막 메시지
 const mobile = () => matchMedia('(max-width:760px)').matches;
@@ -26,6 +27,7 @@ let view = 'chat';       // 'chat' | 'tl'
 const typers = new Map();
 
 
+fetch('/stickers/stickers.json').then(r => r.json()).then(l => { stickers = l; renderStickers(); renderLog(); }).catch(() => {});
 const nick = id => users[id]?.nickname || '알 수 없음';
 const isOnline = id => online.some(o => o.id === id);
 const known = id => channels.some(c => c.id === id) || dms.some(d => d.id === id) || allDms.some(d => d.id === id);
@@ -293,7 +295,7 @@ function join(id, { stay = false, open = true } = {}) {
   unread[id] = 0;
   if (!stay && view !== 'chat') setView('chat');
   if (open && !stay) $('app').classList.add('inroom');
-  closeMenu();
+  closeMenu(); closeStickers();
   renderSide(); renderHeader(); renderTyping();
   $('log').innerHTML = '<p class="empty">불러오는 중…</p>';
   if (view === 'chat') history.replaceState(null, '', '#' + id);
@@ -310,7 +312,7 @@ function join(id, { stay = false, open = true } = {}) {
 // 관리자가 남의 대화를 열람할 때는 읽기 전용
 function setReadonly(on) {
   readonly = on;
-  $('msg').disabled = on;
+  $('msg').disabled = on; $('stk-btn').disabled = on;
   $('msg').placeholder = on ? '관리자 열람 중 · 읽기 전용' : '메시지 입력';
   grow();
 }
@@ -459,7 +461,7 @@ $('signup-open').addEventListener('change', async e => {
   catch (err) { e.target.checked = !open; banner(err.message); }
 });
 $('rail-logout').onclick = () => { if (window.confirm('로그아웃하시겠습니까?')) $('logout').onclick(); };
-$('back-list').onclick = () => { $('app').classList.remove('inroom'); renderSide(); };
+$('back-list').onclick = () => { $('app').classList.remove('inroom'); closeStickers(); renderSide(); };
 
 // 그룹 멤버 보기 (이름을 누르면 프로필)
 function openMembers() {
@@ -504,9 +506,11 @@ function renderLog(jump) {
     const mine = m.user_id === me.id, cont = m.user_id === lastBy && m.ts - lastTs < 5 * 60e3;
     const rc = mine ? readCount(m) : 0;
     const canDel = mine || me.isAdmin;
-    // 예전에 보낸 스티커는 그림 대신 '(스티커)'로만 보여요
-    const body = m.kind === 'sticker' ? `<div class="b old-stk">(스티커)</div>` : `<div class="b">${esc(m.text)}</div>`;
-    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${fresh.has(m.id) ? ' new' : ''}">` +
+    // 이모티콘은 말풍선 없이 그림만. 지금 목록에 없는 예전 이모티콘은 글자로만 보여요
+    const stk = m.kind === 'sticker' && stickers.find(s => s.id === m.text);
+    const body = stk ? `<img class="stk" src="/stickers/${encodeURIComponent(stk.file)}" alt="이모티콘: ${esc(stk.label)}" width="150" height="150">`
+      : m.kind === 'sticker' ? `<div class="b old-stk">(이모티콘)</div>` : `<div class="b">${esc(m.text)}</div>`;
+    html += `<div class="row${mine ? ' me' : ''}${cont ? '' : ' first'}${stk ? ' sticker' : ''}${fresh.has(m.id) ? ' new' : ''}">` +
       (mine ? '' : `<button class="avbtn${cont ? ' gap' : ''}" data-user="${m.user_id}" tabindex="${cont ? -1 : 0}" aria-label="${esc(nick(m.user_id))} 프로필">${avatar(m.user_id)}</button>`) +
       `<div class="col">${!mine && !cont ? `<div class="who">${esc(nick(m.user_id))}</div>` : ''}` +
       `<div class="line">${body}<span class="meta">` +
@@ -520,6 +524,8 @@ function renderLog(jump) {
   log.innerHTML = html;
   if (jump || near || msgs.at(-1)?.user_id === me.id) {
     log.scrollTop = log.scrollHeight;
+    // 이모티콘 그림이 늦게 뜨면 다시 맨 아래로
+    log.querySelectorAll('img.stk').forEach(i => i.complete || i.addEventListener('load', () => { log.scrollTop = log.scrollHeight; }, { once: true }));
   }
 }
 
@@ -532,6 +538,24 @@ function renderTyping() {
 setInterval(renderTyping, 1500);
 
 
+// ---------- 이모티콘 ----------
+function renderStickers() {
+  $('stk-panel').innerHTML = stickers.map(s =>
+    `<button type="button" data-stk="${esc(s.id)}" aria-label="${esc(s.label)} 이모티콘 보내기" title="${esc(s.label)}"><img src="/stickers/${encodeURIComponent(s.file)}" alt="" width="88" height="88" loading="lazy"></button>`).join('');
+  $('stk-btn').hidden = !stickers.length;
+}
+function closeStickers() { $('stk-panel').hidden = true; $('stk-btn').setAttribute('aria-expanded', 'false'); $('stk-btn').classList.remove('on'); }
+$('stk-btn').onclick = () => {
+  const open = $('stk-panel').hidden;
+  $('stk-panel').hidden = !open; $('stk-btn').setAttribute('aria-expanded', String(open)); $('stk-btn').classList.toggle('on', open);
+};
+$('stk-panel').addEventListener('click', e => {
+  const b = e.target.closest('[data-stk]');
+  if (!b || !socket || readonly) return;
+  socket.emit('sticker', { channelId: cur, sticker: b.dataset.stk }, r => { if (r?.error) banner(r.error); else closeStickers(); });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('stk-panel').hidden) closeStickers(); });
+
 // ---------- 클릭 ----------
 $('app').addEventListener('click', e => {
   if (e.target.closest('#new-group')) return openNewGroup();
@@ -541,6 +565,7 @@ $('app').addEventListener('click', e => {
   if (ch) return join(Number(ch.dataset.ch));
   const u = e.target.closest('[data-user]');
   if (u) return openCard(Number(u.dataset.user));
+  if (e.target.closest('#log')) closeStickers();
 });
 window.addEventListener('hashchange', () => {
   if (location.hash === '#timeline') { if (view !== 'tl') setView('tl'); return; }

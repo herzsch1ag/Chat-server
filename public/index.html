@@ -85,7 +85,9 @@
       <div class="banner" id="banner"></div>
       <div id="log" aria-live="polite"></div>
       <div class="typing" id="typing"></div>
+      <div class="stk-panel" id="stk-panel" hidden></div>
       <form id="form" class="composer">
+        <button type="button" class="stk-btn" id="stk-btn" aria-label="이모티콘" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><path d="M8 14.5q4 3.5 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         <textarea id="msg" rows="1" placeholder="메시지 입력" title="Enter 전송, Shift+Enter 줄바꿈" aria-label="메시지"></textarea>
         <button class="send" id="send" type="submit" aria-label="보내기" disabled><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 10l14-7-5 15-2.5-6z" fill="currentColor"/></svg></button>
       </form>
