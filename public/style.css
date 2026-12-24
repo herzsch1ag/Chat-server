@@ -379,3 +379,4 @@ main{grid-row:1;height:auto;min-height:0;display:none}
 .stk-tabs button{position:relative}
 .stk-tabs button::after{content:"";position:absolute;inset:4px 6px 0;border-radius:8px;pointer-events:none}
 .stk-tabs button.on img,.stk-tabs button:hover img{opacity:1}
+.stk-tabs img.face{transform:none;border-radius:10px}

@@ -546,8 +546,10 @@ function renderStickers() {
   if (!packs.includes(stkPack)) stkPack = packs[0];
   const tabs = packs.length > 1 ? `<div class="stk-tabs" role="tablist">` + packs.map((p, i) => {
     const inPack = stickers.filter(s => (s.pack || 'etc') === p);
-    const first = inPack.find(s => s.thumb) || inPack[0]; // "thumb": true 로 탭 그림을 고를 수 있어요
-    return `<button type="button" role="tab" data-pack="${esc(p)}" class="${p === stkPack ? 'on' : ''}" aria-selected="${p === stkPack}" aria-label="캐릭터 ${i + 1}"><img src="/stickers/${encodeURIComponent(first.file)}" alt=""></button>`;
+    // "tab": "얼굴만 자른 그림" 이 있으면 그걸 탭 그림으로, 없으면 첫 이모티콘을 확대해서 써요
+    const t = inPack.find(s => s.tab);
+    const img = t ? `<img class="face" src="/stickers/${encodeURIComponent(t.tab)}" alt="">` : `<img src="/stickers/${encodeURIComponent(inPack[0].file)}" alt="">`;
+    return `<button type="button" role="tab" data-pack="${esc(p)}" class="${p === stkPack ? 'on' : ''}" aria-selected="${p === stkPack}" aria-label="캐릭터 ${i + 1}">${img}</button>`;
   }).join('') + `</div>` : '';
   $('stk-panel').innerHTML = tabs + `<div class="stk-grid">` + stickers.filter(s => (s.pack || 'etc') === stkPack).map(s =>
     `<button type="button" data-stk="${esc(s.id)}" aria-label="${esc(s.label)} 이모티콘 보내기" title="${esc(s.label)}"><img src="/stickers/${encodeURIComponent(s.file)}" alt="" width="88" height="88" loading="lazy"></button>`).join('') + `</div>`;
