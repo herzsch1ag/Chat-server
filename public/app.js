@@ -545,7 +545,8 @@ function renderStickers() {
   const packs = [...new Set(stickers.map(s => s.pack || 'etc'))];
   if (!packs.includes(stkPack)) stkPack = packs[0];
   const tabs = packs.length > 1 ? `<div class="stk-tabs" role="tablist">` + packs.map((p, i) => {
-    const first = stickers.find(s => (s.pack || 'etc') === p);
+    const inPack = stickers.filter(s => (s.pack || 'etc') === p);
+    const first = inPack.find(s => s.thumb) || inPack[0]; // "thumb": true 로 탭 그림을 고를 수 있어요
     return `<button type="button" role="tab" data-pack="${esc(p)}" class="${p === stkPack ? 'on' : ''}" aria-selected="${p === stkPack}" aria-label="캐릭터 ${i + 1}"><img src="/stickers/${encodeURIComponent(first.file)}" alt=""></button>`;
   }).join('') + `</div>` : '';
   $('stk-panel').innerHTML = tabs + `<div class="stk-grid">` + stickers.filter(s => (s.pack || 'etc') === stkPack).map(s =>
