@@ -539,9 +539,17 @@ setInterval(renderTyping, 1500);
 
 
 // ---------- 이모티콘 ----------
+// 캐릭터(pack)별 탭. 탭 그림은 그 캐릭터의 첫 이모티콘 얼굴
+let stkPack = localStorage.getItem('stkPack');
 function renderStickers() {
-  $('stk-panel').innerHTML = stickers.map(s =>
-    `<button type="button" data-stk="${esc(s.id)}" aria-label="${esc(s.label)} 이모티콘 보내기" title="${esc(s.label)}"><img src="/stickers/${encodeURIComponent(s.file)}" alt="" width="88" height="88" loading="lazy"></button>`).join('');
+  const packs = [...new Set(stickers.map(s => s.pack || 'etc'))];
+  if (!packs.includes(stkPack)) stkPack = packs[0];
+  const tabs = packs.length > 1 ? `<div class="stk-tabs" role="tablist">` + packs.map((p, i) => {
+    const first = stickers.find(s => (s.pack || 'etc') === p);
+    return `<button type="button" role="tab" data-pack="${esc(p)}" class="${p === stkPack ? 'on' : ''}" aria-selected="${p === stkPack}" aria-label="캐릭터 ${i + 1}"><img src="/stickers/${encodeURIComponent(first.file)}" alt=""></button>`;
+  }).join('') + `</div>` : '';
+  $('stk-panel').innerHTML = tabs + `<div class="stk-grid">` + stickers.filter(s => (s.pack || 'etc') === stkPack).map(s =>
+    `<button type="button" data-stk="${esc(s.id)}" aria-label="${esc(s.label)} 이모티콘 보내기" title="${esc(s.label)}"><img src="/stickers/${encodeURIComponent(s.file)}" alt="" width="88" height="88" loading="lazy"></button>`).join('') + `</div>`;
   $('stk-btn').hidden = !stickers.length;
 }
 function closeStickers() { $('stk-panel').hidden = true; $('stk-btn').setAttribute('aria-expanded', 'false'); $('stk-btn').classList.remove('on'); }
@@ -550,6 +558,8 @@ $('stk-btn').onclick = () => {
   $('stk-panel').hidden = !open; $('stk-btn').setAttribute('aria-expanded', String(open)); $('stk-btn').classList.toggle('on', open);
 };
 $('stk-panel').addEventListener('click', e => {
+  const t = e.target.closest('[data-pack]');
+  if (t) { stkPack = t.dataset.pack; localStorage.setItem('stkPack', stkPack); renderStickers(); $('stk-panel').querySelector('.stk-grid').scrollTop = 0; return; }
   const b = e.target.closest('[data-stk]');
   if (!b || !socket || readonly) return;
   socket.emit('sticker', { channelId: cur, sticker: b.dataset.stk }, r => { if (r?.error) banner(r.error); else closeStickers(); });

@@ -27,7 +27,8 @@ ADMIN_USERNAMES=myid
 
 ## 이모티콘 추가하기
 1. 배경이 투명한 정사각형 PNG(400px 정도)를 `public/stickers/`에 넣어요.
-2. `public/stickers/stickers.json`에 한 줄 추가해요. 예) `{ "id": "haha", "label": "ㅋㅋ", "file": "haha.png" }`
+2. `public/stickers/stickers.json`에 한 줄 추가해요. 예) `{ "id": "haha", "label": "ㅋㅋ", "file": "haha.png", "pack": "a" }`
+   - `pack`은 캐릭터 탭이에요. 같은 캐릭터끼리 같은 값을 쓰면 한 탭에 모여요. (탭 그림은 그 캐릭터의 첫 이모티콘)
    - `id`는 영문으로, 한 번 정하면 바꾸지 마세요. (이미 보낸 이모티콘이 이 id로 저장돼요)
 
 ## 내 컴퓨터에서 실행하기
