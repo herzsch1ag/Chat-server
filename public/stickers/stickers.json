@@ -10,5 +10,9 @@
   {"id": "dakchyeo", "label": "닥쳐", "file": "dakchyeo.png"},
   {"id": "ssibal", "label": "씨발", "file": "ssibal.png"},
   {"id": "kkeojyeo", "label": "꺼져", "file": "kkeojyeo.png"},
-  {"id": "boyeojwo", "label": "보여줘", "file": "boyeojwo.png"}
+  {"id": "boyeojwo", "label": "보여줘", "file": "boyeojwo.png"},
+  {"id": "gaeutgyeo", "label": "개웃겨ㅋㅋ", "file": "gaeutgyeo.png"},
+  {"id": "gwiyeowo", "label": "귀여워", "file": "gwiyeowo.png"},
+  {"id": "gaechu", "label": "개추", "file": "gaechu.png"},
+  {"id": "rieulkk", "label": "ㄹㅇㅋㅋ", "file": "rieulkk.png"}
 ]
