@@ -131,6 +131,7 @@ $('authform').addEventListener('submit', async e => {
     const data = await api('/api/' + mode, 'POST', body);
     $('password').value = ''; $('password2').value = '';
     startChat(data.user);
+    if (mode === 'signup') { $('welcome-name').textContent = `${data.user.nickname} 님, 반갑습니다!`; $('welcome').showModal(); }
   } catch (err) {
     $('autherr').textContent = err.message;
   } finally { $('authbtn').disabled = mode === 'signup' && !signupIsOpen; }
@@ -789,7 +790,16 @@ window.App = {
 };
 
 // 시작: 이미 로그인되어 있으면 바로 채팅으로
+// 처음 화면: 로그인 확인이 끝나고 최소 0.8초 뒤에 LINC 화면을 걷어요
+const splashUntil = Date.now() + 800;
+function hideSplash() {
+  setTimeout(() => {
+    const sp = $('splash'); sp.classList.add('out');
+    sp.addEventListener('transitionend', () => sp.remove(), { once: true });
+    setTimeout(() => sp.remove(), 800);
+  }, Math.max(0, splashUntil - Date.now()));
+}
 fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {
   if (d?.user) startChat(d.user); else { $('auth').hidden = false; loadConfig(); $('username').focus(); }
-}).catch(() => { $('auth').hidden = false; });
+}).catch(() => { $('auth').hidden = false; }).finally(hideSplash);
 }

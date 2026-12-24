@@ -15,10 +15,15 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<!-- 처음 열 때 잠깐 보이는 LINC 화면 -->
+<div class="splash" id="splash" aria-hidden="true">
+  <img src="/logo.svg" width="96" height="96" alt="">
+  <p>우리를 잇는 링크</p>
+</div>
 <!-- 로그인 / 회원가입 -->
 <section class="auth" id="auth" hidden>
   <div class="card">
-    <div class="logo"><img src="/logo.svg" width="84" height="84" alt=""><img class="wordmark" src="/wordmark.svg" height="26" alt="LINC"></div>
+    <div class="logo"><img src="/logo.svg" width="84" height="84" alt=""><img class="wordmark" src="/wordmark.svg" height="26" alt="LINC"><p class="tagline">우리를 잇는 링크</p></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-login" class="on" aria-selected="true">로그인</button>
       <button role="tab" id="tab-signup" aria-selected="false">회원가입</button>
@@ -134,6 +139,17 @@
 </div>
 
 <!-- 친구 프로필 카드 -->
+<!-- 가입 직후 환영 인사 -->
+<dialog id="welcome" aria-labelledby="welcome-h">
+  <form method="dialog" class="welcome-in">
+    <img src="/logo.svg" width="72" height="72" alt="">
+    <h2 id="welcome-h">LINC에 오신 것을 환영합니다</h2>
+    <p id="welcome-name"></p>
+    <p class="welcome-sub">우리를 잇는 링크, LINC에서<br>친구들과 대화하고 소식을 나눠 보세요.</p>
+    <button class="primary" value="ok" autofocus>시작하기</button>
+  </form>
+</dialog>
+
 <dialog id="card" aria-labelledby="card-name">
   <div class="card-in">
     <div id="card-av"></div>
