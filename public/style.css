@@ -18,7 +18,9 @@ button{cursor:pointer}
 /* ---------- 로그인 ---------- */
 .auth{min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--green);overflow-y:auto}
 .card{width:min(380px,100%);background:var(--bg);border-radius:18px;padding:32px 26px 26px;box-shadow:0 18px 50px #0003}
-.logo{display:grid;place-items:center;margin-bottom:22px}
+.logo{display:grid;place-items:center;gap:8px;margin-bottom:22px}
+.logo img{border-radius:20px;box-shadow:0 6px 18px #06c75540}
+.wordmark{margin:0;font-size:26px;font-weight:800;letter-spacing:.06em;color:var(--green);font-family:'Arial Rounded MT Bold','Noto Sans KR',sans-serif}
 .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-bottom:22px}
 .tabs button{border:0;background:none;min-height:44px;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--green)}
@@ -380,3 +382,7 @@ main{grid-row:1;height:auto;min-height:0;display:none}
 .stk-tabs button::after{content:"";position:absolute;inset:4px 6px 0;border-radius:8px;pointer-events:none}
 .stk-tabs button.on img,.stk-tabs button:hover img{opacity:1}
 .stk-tabs img.face{transform:none;border-radius:10px}
+
+/* LINC 로고 (왼쪽 메뉴 맨 위, 휴대폰에서는 숨김) */
+.rail-logo{width:40px;height:40px;border-radius:11px;margin-bottom:10px}
+@media(max-width:760px){.rail-logo{display:none}}

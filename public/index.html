@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>채팅</title>
+<title>LINC</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="LINC">
+<meta name="application-name" content="LINC">
+<meta name="theme-color" content="#06c755">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
@@ -12,7 +18,7 @@
 <!-- 로그인 / 회원가입 -->
 <section class="auth" id="auth" hidden>
   <div class="card">
-    <div class="logo"><svg width="52" height="52" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 6a4 4 0 0 1 4-4h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-6 5v-5H8a4 4 0 0 1-4-4z" fill="#06c755"/><circle cx="11" cy="11" r="1.6" fill="#fff"/><circle cx="15" cy="11" r="1.6" fill="#fff"/><circle cx="19" cy="11" r="1.6" fill="#fff"/></svg></div>
+    <div class="logo"><img src="/logo.svg" width="84" height="84" alt=""><p class="wordmark">LINC</p></div>
     <div class="tabs" role="tablist">
       <button role="tab" id="tab-login" class="on" aria-selected="true">로그인</button>
       <button role="tab" id="tab-signup" aria-selected="false">회원가입</button>
@@ -33,6 +39,7 @@
 <div class="app" id="app" data-tab="chats" hidden>
   <!-- 왼쪽(휴대폰은 아래) 메뉴 -->
   <nav class="rail" aria-label="메뉴">
+    <img class="rail-logo" src="/logo.svg" width="40" height="40" alt="LINC">
     <button class="tab" data-tab="friends" aria-label="친구">
       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.8 20.5c.8-4 4.1-6.3 8.2-6.3s7.4 2.3 8.2 6.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
       <span>친구</span></button>

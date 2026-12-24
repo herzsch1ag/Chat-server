@@ -35,7 +35,7 @@ function show(userId) {
   $('tl-mine').hidden = who != null;
   $('tl-title').textContent = who == null ? '타임라인' : mine ? '내 타임라인' : `${A.nick(who)}의 타임라인`;
   $('tl-sub').textContent = who == null ? '친구들의 소식' : '';
-  document.title = $('tl-title').textContent;
+  document.title = $('tl-title').textContent + ' · LINC';
   $('compose').hidden = !(who == null || mine);
   renderHead(); renderCompose();
   $('feed').innerHTML = '<p class="tl-empty">불러오는 중…</p>';

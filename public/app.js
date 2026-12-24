@@ -177,7 +177,7 @@ document.querySelector('.rail').addEventListener('click', e => {
   if (b) setTab(b.dataset.tab);
 });
 matchMedia('(max-width:760px)').addEventListener('change', () => { markRead(); renderSide(); });
-function updateTitle() { if (view === 'chat') document.title = roomName(curRoom()) || '채팅'; }
+function updateTitle() { if (view === 'chat') document.title = roomName(curRoom()) ? roomName(curRoom()) + ' · LINC' : 'LINC'; }
 
 // ---------- 채팅 ----------
 const banner = t => { $('banner').textContent = t || ''; };
