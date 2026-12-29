@@ -735,7 +735,7 @@ $('pf-file').addEventListener('change', async e => {
   if (!f) return;
   $('pf-err').textContent = '올리는 중…';
   try {
-    const image = await toJpeg(f, { max: 256, square: true });
+    const image = await toJpeg(f, { max: 640, square: true, quality: 0.85 });
     const d = await api('/api/avatar', 'POST', { image });
     me = { ...me, ...d.user }; users[me.id] = me;
     $('pf-av').innerHTML = avatar(me.id, 'big'); $('pf-remove').hidden = false; $('pf-err').textContent = '';
@@ -786,6 +786,20 @@ $('leave-form').addEventListener('submit', async e => {
 });
 
 // timeline.js가 쓰는 공통 기능
+// 프로필 사진 누르면 크게 보기 (사진이 있는 큰 프사만: 프로필 카드, 타임라인 머리)
+document.addEventListener('click', e => {
+  const el = e.target.closest('.big.img');
+  if (!el) return;
+  const url = /url\(['"]?(.*?)['"]?\)/.exec(el.style.backgroundImage)?.[1];
+  if (!url) return;
+  $('photo-img').src = url;
+  $('photo-img').alt = (el.getAttribute('aria-label') || '') + ' 프로필 사진';
+  $('photo-name').textContent = el.getAttribute('aria-label') || '';
+  $('photo').showModal();
+});
+$('photo').addEventListener('click', () => $('photo').close()); // 아무 데나 누르면 닫혀요
+$('photo').addEventListener('close', () => { $('photo-img').removeAttribute('src'); });
+
 window.App = {
   get me() { return me; }, get users() { return users; },
   $, esc, avatar, nick, api, toJpeg, openPicker, othersSorted, openCard, openDM, openProfile, setView,

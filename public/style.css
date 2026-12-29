@@ -410,3 +410,14 @@ main{grid-row:1;height:auto;min-height:0;display:none}
 /* 관리자에게만 보이는 아이디 */
 .uid{display:block;font-style:normal;font-weight:500;font-size:12px;color:var(--mute)}
 .card-in .card-uid{margin:-6px 0 0;min-height:0;font-size:13px;font-weight:500;color:var(--mute)}
+
+/* 프로필 사진 크게 보기 */
+.big.img{cursor:zoom-in}
+dialog.photo{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;background:transparent;box-shadow:none;display:none;place-content:center;justify-items:center;gap:14px;padding:20px}
+dialog.photo[open]{display:grid}
+dialog.photo::backdrop{background:#000000f2}
+.photo img{width:min(88vw,72dvh,560px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:14px;background:#222;animation:photo-in .2s ease-out}
+.photo p{margin:0;color:#fff;font-weight:700;font-size:16px}
+.photo-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;width:44px;height:44px;border:0;border-radius:50%;background:#ffffff26;color:#fff;font-size:20px}
+@keyframes photo-in{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.photo img{animation:none}}

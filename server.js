@@ -294,11 +294,11 @@ app.patch('/api/profile', json, requireUser, (req, res) => {
 });
 
 // 프로필 사진: 브라우저에서 256x256 JPEG로 줄여서 보냅니다.
-app.post('/api/avatar', express.json({ limit: '400kb' }), requireUser, (req, res) => {
+app.post('/api/avatar', express.json({ limit: '800kb' }), requireUser, (req, res) => {
   const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body?.image || ''));
   if (!m) return res.status(400).json({ error: '사진 형식이 올바르지 않습니다.' });
   const buf = Buffer.from(m[1], 'base64');
-  if (buf.length > 250 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff)
+  if (buf.length > 560 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff)
     return res.status(400).json({ error: '사진 형식이 올바르지 않습니다.' });
   const file = `${req.user.id}-${crypto.randomBytes(6).toString('hex')}.jpg`;
   fs.writeFileSync(path.join(AVATAR_DIR, file), buf);
