@@ -157,15 +157,19 @@ const nickKey = n => {
   const t = String(n).normalize('NFKC').toLowerCase();
   return t.replace(/[^\p{L}\p{N}]/gu, '') || t.replace(/\s+/g, ''); // 기호만 있는 닉네임이면 기호로 비교
 };
-let KO_NAMES = new Map();
-try { KO_NAMES = new Map(Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'ko-names.json'), 'utf8')).names || {}).map(([n, ko]) => [nickKey(n), ko])); }
-catch { console.log('한국어 이름 목록이 없습니다 (ko-names.json)'); }
-const koOf = nickname => KO_NAMES.get(nickKey(nickname)) || '';
+let KO_NAMES = new Map(), KO_IDS = {};
+try {
+  const f = JSON.parse(fs.readFileSync(path.join(__dirname, 'ko-names.json'), 'utf8'));
+  KO_NAMES = new Map(Object.entries(f.names || {}).map(([n, ko]) => [nickKey(n), ko]));
+  KO_IDS = f.ids || {}; // 아이디로 맞추는 목록 (아이디는 sha256 으로만 적어 둬요)
+} catch { console.log('한국어 이름 목록이 없습니다 (ko-names.json)'); }
+const idHash = username => crypto.createHash('sha256').update(String(username).trim().toLowerCase()).digest('hex');
+const koOf = (nickname, username) => KO_IDS[idHash(username)] || KO_NAMES.get(nickKey(nickname)) || '';
 // 목록에 있는 닉네임과 맞는 사람에게 한국어 이름을 계정에 저장해 둬요.
 // 저장된 뒤에는 닉네임을 바꿔도 한국어 이름이 그대로 남아요. (목록에서 이름을 고치면 그 닉네임인 사람은 새 이름으로 바뀌어요)
 function syncKo(rows) {
   for (const u of rows) {
-    const ko = koOf(u.nickname);
+    const ko = koOf(u.nickname, u.username);
     if (ko && ko !== u.ko) { q.setKo.run(ko, u.id); u.ko = ko; }
   }
   return rows;
