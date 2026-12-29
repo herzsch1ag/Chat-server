@@ -424,3 +424,12 @@ dialog.photo::backdrop{background:#000000f2}
 
 /* 한국어 이름 (상태 메시지처럼 닉네임 아래) */
 .card-in .card-ko{margin:-6px 0 0;min-height:0}
+
+/* 상태 메시지 말풍선 (친구 목록 오른쪽, 프로필 카드) */
+.bub{position:relative;flex:none;max-width:46%;margin-left:auto;border:1px solid var(--line);border-radius:14px;padding:4px 10px;font-size:12px;color:var(--mute);background:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ppl .bub::before{content:"";position:absolute;left:-5px;top:50%;width:8px;height:8px;background:var(--bg);border-left:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateY(-50%) rotate(45deg)}
+#ppl .bub{overflow:visible;display:flex;min-width:0}
+#ppl .bub>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-in #card-bio.bub{max-width:90%;margin:4px 0 0;padding:7px 14px;font-size:14px;border-radius:16px;white-space:normal;color:var(--ink);min-height:0}
+/* 한국어 이름: 카드에서만, 작고 연하게 */
+.card-in .card-ko{font-size:12px;color:light-dark(#b3b9c2,#6f7885)}
