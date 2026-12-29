@@ -72,6 +72,7 @@ if (!hasCol('users', 'avatar')) db.exec('ALTER TABLE users ADD COLUMN avatar TEX
 if (!hasCol('channels', 'type')) db.exec("ALTER TABLE channels ADD COLUMN type TEXT NOT NULL DEFAULT 'public'");
 if (!hasCol('users', 'bio')) db.exec("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''");
 if (!hasCol('channels', 'title')) db.exec('ALTER TABLE channels ADD COLUMN title TEXT');
+if (!hasCol('users', 'ko')) db.exec("ALTER TABLE users ADD COLUMN ko TEXT NOT NULL DEFAULT ''"); // 한국어 이름 (한 번 정해지면 닉네임을 바꿔도 그대로)
 if (!hasCol('messages', 'kind')) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
 // 처음 한 번만 '일반' 방을 만들어요. (관리자가 지우면 다시 생기지 않습니다)
 db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)');
@@ -92,7 +93,8 @@ const q = {
   userByName: db.prepare('SELECT * FROM users WHERE username = ?'),
   userById: db.prepare('SELECT id, username, nickname, avatar, bio FROM users WHERE id = ?'),
   allUsers: db.prepare('SELECT id, nickname, avatar, bio FROM users ORDER BY nickname'),
-  allUsersAdmin: db.prepare('SELECT id, username, nickname, avatar, bio FROM users ORDER BY nickname'), // 관리자에게만 아이디까지
+  allUsersAdmin: db.prepare('SELECT id, username, nickname, avatar, bio, ko FROM users ORDER BY nickname'), // 관리자에게만 아이디까지
+  setKo: db.prepare('UPDATE users SET ko = ? WHERE id = ?'),
   setBio: db.prepare('UPDATE users SET bio = ? WHERE id = ?'),
   addUser: db.prepare('INSERT INTO users (username, nickname, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)'),
   setNick: db.prepare('UPDATE users SET nickname = ? WHERE id = ?'),
@@ -150,17 +152,26 @@ setInterval(() => q.purgeSessions.run(Date.now()), 60 * 60 * 1000).unref();
 const isAdmin = u => !!u && ADMINS.has(String(u.username).toLowerCase());
 // 회원 목록: 일반 회원에게는 아이디를 빼고, 관리자에게만 아이디까지 보내요
 // 한국어 이름: ko-names.json (관리자가 정해 둔 이름, 닉네임으로 맞춰요)
-// 띄어쓰기·전각/반각 차이는 무시해요 (예: "静間 芥" = "静間芥")
-const nickKey = n => String(n).normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+// 글자(문자·숫자)만 비교해요: 띄어쓰기·하트·기호·전각/반각 차이는 무시 (예: "♡ める ♡" = "♥める♥", "静間 芥" = "静間芥")
+const nickKey = n => {
+  const t = String(n).normalize('NFKC').toLowerCase();
+  return t.replace(/[^\p{L}\p{N}]/gu, '') || t.replace(/\s+/g, ''); // 기호만 있는 닉네임이면 기호로 비교
+};
 let KO_NAMES = new Map();
 try { KO_NAMES = new Map(Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'ko-names.json'), 'utf8')).names || {}).map(([n, ko]) => [nickKey(n), ko])); }
 catch { console.log('한국어 이름 목록이 없습니다 (ko-names.json)'); }
 const koOf = nickname => KO_NAMES.get(nickKey(nickname)) || '';
-function userList(admin) {
-  return q.allUsersAdmin.all().map(({ username, ...u }) => {
+// 목록에 있는 닉네임과 맞는 사람에게 한국어 이름을 계정에 저장해 둬요.
+// 저장된 뒤에는 닉네임을 바꿔도 한국어 이름이 그대로 남아요. (목록에서 이름을 고치면 그 닉네임인 사람은 새 이름으로 바뀌어요)
+function syncKo(rows) {
+  for (const u of rows) {
     const ko = koOf(u.nickname);
-    return { ...u, ...(ko && { ko }), ...(admin && { username }) };
-  });
+    if (ko && ko !== u.ko) { q.setKo.run(ko, u.id); u.ko = ko; }
+  }
+  return rows;
+}
+function userList(admin) {
+  return syncKo(q.allUsersAdmin.all()).map(({ username, ko, ...u }) => ({ ...u, ...(ko && { ko }), ...(admin && { username }) }));
 }
 function sendUsers() {
   io.except('admins').emit('users', userList(false));
