@@ -398,12 +398,13 @@ function renderSide() {
   // 친구 목록
   const people = Object.values(users).filter(u => u.id !== me.id).sort((a, b) =>
     isOnline(b.id) - isOnline(a.id) || a.nickname.localeCompare(b.nickname, 'ko'));
-  $('ppl-h').textContent = `친구 ${people.length} · 접속 ${online.filter(o => o.id !== me.id).length}`;
+  const noKo = me.isAdmin ? people.filter(u => !u.ko).length : 0; // 관리자만: 한국어 이름이 아직 없는 친구 수
+  $('ppl-h').textContent = `친구 ${people.length} · 접속 ${online.filter(o => o.id !== me.id).length}` + (me.isAdmin ? ` · 한국어 이름 없음 ${noKo}명` : '');
   $('ppl').innerHTML = people.map(u => {
     const on = isOnline(u.id);
     return `<li><button data-user="${u.id}" title="${esc(u.nickname)} 프로필">` +
       `<span class="pwrap">${avatar(u.id, 'pav')}${on ? '<i class="on-dot"></i>' : ''}</span>` +
-      `<span class="pn">${esc(u.nickname)}${u.username ? `<em class="uid">@${esc(u.username)}</em>` : ''}</span>` +
+      `<span class="pn">${esc(u.nickname)}${u.username ? `<em class="uid">@${esc(u.username)}${u.ko ? '' : '<b class="noko">한국어 이름 없음</b>'}</em>` : ''}</span>` +
       // 상태 메시지는 오른쪽 말풍선, 없으면 '접속 중' (한국어 이름은 목록에는 안 보여요, 프로필 카드에만)
       (u.bio ? `<span class="bub" title="${esc(u.bio)}"><span>${esc(u.bio)}</span></span>` : on ? '<span class="onl">접속 중</span>' : '') + `</button></li>`;
   }).join('') || '<li class="hint">아직 친구가 없습니다. 주소를 알려 주고 가입하라고 해 보세요!</li>';

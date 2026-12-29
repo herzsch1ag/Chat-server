@@ -433,3 +433,6 @@ dialog.photo::backdrop{background:#000000f2}
 .card-in #card-bio.bub{max-width:90%;margin:4px 0 0;padding:7px 14px;font-size:14px;border-radius:16px;white-space:normal;color:var(--ink);min-height:0}
 /* 한국어 이름: 카드에서만, 작고 연하게 */
 .card-in .card-ko{font-size:12px;color:light-dark(#b3b9c2,#6f7885)}
+
+/* 관리자만: 한국어 이름이 없는 친구 표시 */
+.noko{margin-left:6px;padding:1px 6px;border-radius:6px;background:light-dark(#fff3e0,#3a2c17);color:light-dark(#b26a00,#f0b45c);font-size:11px;font-weight:700}
