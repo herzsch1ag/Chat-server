@@ -92,6 +92,7 @@ const q = {
   userByName: db.prepare('SELECT * FROM users WHERE username = ?'),
   userById: db.prepare('SELECT id, username, nickname, avatar, bio FROM users WHERE id = ?'),
   allUsers: db.prepare('SELECT id, nickname, avatar, bio FROM users ORDER BY nickname'),
+  allUsersAdmin: db.prepare('SELECT id, username, nickname, avatar, bio FROM users ORDER BY nickname'), // 관리자에게만 아이디까지
   setBio: db.prepare('UPDATE users SET bio = ? WHERE id = ?'),
   addUser: db.prepare('INSERT INTO users (username, nickname, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)'),
   setNick: db.prepare('UPDATE users SET nickname = ? WHERE id = ?'),
@@ -147,6 +148,11 @@ const q = {
 setInterval(() => q.purgeSessions.run(Date.now()), 60 * 60 * 1000).unref();
 
 const isAdmin = u => !!u && ADMINS.has(String(u.username).toLowerCase());
+// 회원 목록: 일반 회원에게는 아이디를 빼고, 관리자에게만 아이디까지 보내요
+function sendUsers() {
+  io.except('admins').emit('users', q.allUsers.all());
+  io.to('admins').emit('users', q.allUsersAdmin.all());
+}
 const withRole = u => u && { ...u, isAdmin: isAdmin(u) };
 // 누가 어떤 대화방을 읽고/쓸 수 있는지
 function access(u, ch) {
@@ -248,7 +254,7 @@ app.post('/api/signup', json, (req, res) => {
     if (last) q.setRead.run(c.id, id, last);
   }
   setCookie(req, res, createSession(id), SESSION_DAYS * 86400);
-  io.emit('users', q.allUsers.all());
+  sendUsers();
   res.json({ user: withRole(q.userById.get(id)) });
 });
 
@@ -283,7 +289,7 @@ app.patch('/api/profile', json, requireUser, (req, res) => {
   if (!nickname) return res.status(400).json({ error: '닉네임을 입력해 주세요.' });
   q.setNick.run(nickname, req.user.id);
   if (typeof req.body?.bio === 'string') q.setBio.run(req.body.bio.replace(/\s+/g, ' ').trim().slice(0, 60), req.user.id);
-  io.emit('users', q.allUsers.all());
+  sendUsers();
   res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
@@ -298,14 +304,14 @@ app.post('/api/avatar', express.json({ limit: '400kb' }), requireUser, (req, res
   fs.writeFileSync(path.join(AVATAR_DIR, file), buf);
   if (req.user.avatar && /^[\w-]+\.jpg$/.test(req.user.avatar)) fs.rm(path.join(AVATAR_DIR, req.user.avatar), () => {});
   q.setAvatar.run(file, req.user.id);
-  io.emit('users', q.allUsers.all());
+  sendUsers();
   res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
 app.delete('/api/avatar', requireUser, (req, res) => {
   if (req.user.avatar && /^[\w-]+\.jpg$/.test(req.user.avatar)) fs.rm(path.join(AVATAR_DIR, req.user.avatar), () => {});
   q.setAvatar.run(null, req.user.id);
-  io.emit('users', q.allUsers.all());
+  sendUsers();
   res.json({ user: withRole(q.userById.get(req.user.id)) });
 });
 
@@ -345,7 +351,7 @@ function deleteAccount(uid, kickedBy = null) {
   if (kickedBy) io.to('user:' + uid).emit('kicked', { by: kickedBy });
   io.in('user:' + uid).disconnectSockets(true);
   online.delete(uid);
-  io.emit('users', q.allUsers.all());
+  sendUsers();
   io.emit('userGone', { userId: uid, dms: goneDms });
   sendChannelsToAll();
   for (const t of touched) sendDms(t);
@@ -420,7 +426,7 @@ io.on('connection', socket => {
   if (isAdmin(user())) { socket.join('admins'); socket.emit('allDms', q.allDms.all()); socket.emit('config', { signupOpen: signupOpen() }); }
   if (!online.has(uid)) online.set(uid, new Map());
   online.get(uid).set(socket.id, null);
-  socket.emit('users', q.allUsers.all());
+  socket.emit('users', isAdmin(user()) ? q.allUsersAdmin.all() : q.allUsers.all());
   socket.emit('channels', channelsFor(user()));
   socket.emit('dms', q.dmsOf.all(uid, uid));
   socket.emit('unread', unreadMap(uid));

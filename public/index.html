@@ -138,7 +138,6 @@
   </main>
 </div>
 
-<!-- 친구 프로필 카드 -->
 <!-- 가입 직후 환영 인사 -->
 <dialog id="welcome" aria-labelledby="welcome-h">
   <form method="dialog" class="welcome-in">
@@ -150,10 +149,12 @@
   </form>
 </dialog>
 
+<!-- 친구 프로필 카드 -->
 <dialog id="card" aria-labelledby="card-name">
   <div class="card-in">
     <div id="card-av"></div>
     <h2 id="card-name"></h2>
+    <p class="card-uid" id="card-uid" hidden></p>
     <p id="card-bio"></p>
     <div class="card-btns" id="card-btns"></div>
     <button class="ghost" id="card-close">닫기</button>
