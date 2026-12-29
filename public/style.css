@@ -421,3 +421,6 @@ dialog.photo::backdrop{background:#000000f2}
 .photo-x{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;width:44px;height:44px;border:0;border-radius:50%;background:#ffffff26;color:#fff;font-size:20px}
 @keyframes photo-in{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.photo img{animation:none}}
+
+/* 한국어 이름 (상태 메시지처럼 닉네임 아래) */
+.card-in .card-ko{margin:-6px 0 0;min-height:0}

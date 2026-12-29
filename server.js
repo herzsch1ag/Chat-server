@@ -149,9 +149,22 @@ setInterval(() => q.purgeSessions.run(Date.now()), 60 * 60 * 1000).unref();
 
 const isAdmin = u => !!u && ADMINS.has(String(u.username).toLowerCase());
 // 회원 목록: 일반 회원에게는 아이디를 빼고, 관리자에게만 아이디까지 보내요
+// 한국어 이름: ko-names.json (관리자가 정해 둔 이름, 닉네임으로 맞춰요)
+// 띄어쓰기·전각/반각 차이는 무시해요 (예: "静間 芥" = "静間芥")
+const nickKey = n => String(n).normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+let KO_NAMES = new Map();
+try { KO_NAMES = new Map(Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'ko-names.json'), 'utf8')).names || {}).map(([n, ko]) => [nickKey(n), ko])); }
+catch { console.log('한국어 이름 목록이 없습니다 (ko-names.json)'); }
+const koOf = nickname => KO_NAMES.get(nickKey(nickname)) || '';
+function userList(admin) {
+  return q.allUsersAdmin.all().map(({ username, ...u }) => {
+    const ko = koOf(u.nickname);
+    return { ...u, ...(ko && { ko }), ...(admin && { username }) };
+  });
+}
 function sendUsers() {
-  io.except('admins').emit('users', q.allUsers.all());
-  io.to('admins').emit('users', q.allUsersAdmin.all());
+  io.except('admins').emit('users', userList(false));
+  io.to('admins').emit('users', userList(true));
 }
 const withRole = u => u && { ...u, isAdmin: isAdmin(u) };
 // 누가 어떤 대화방을 읽고/쓸 수 있는지
@@ -426,7 +439,7 @@ io.on('connection', socket => {
   if (isAdmin(user())) { socket.join('admins'); socket.emit('allDms', q.allDms.all()); socket.emit('config', { signupOpen: signupOpen() }); }
   if (!online.has(uid)) online.set(uid, new Map());
   online.get(uid).set(socket.id, null);
-  socket.emit('users', isAdmin(user()) ? q.allUsersAdmin.all() : q.allUsers.all());
+  socket.emit('users', userList(isAdmin(user())));
   socket.emit('channels', channelsFor(user()));
   socket.emit('dms', q.dmsOf.all(uid, uid));
   socket.emit('unread', unreadMap(uid));

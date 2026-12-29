@@ -403,7 +403,7 @@ function renderSide() {
     const on = isOnline(u.id);
     return `<li><button data-user="${u.id}" title="${esc(u.nickname)} 프로필">` +
       `<span class="pwrap">${avatar(u.id, 'pav')}${on ? '<i class="on-dot"></i>' : ''}</span>` +
-      `<span class="pn">${esc(u.nickname)}${u.username ? `<em class="uid">@${esc(u.username)}</em>` : ''}${u.bio ? `<small>${esc(u.bio)}</small>` : ''}</span>` +
+      `<span class="pn">${esc(u.nickname)}${u.username ? `<em class="uid">@${esc(u.username)}</em>` : ''}${u.ko ? `<small class="ko">${esc(u.ko)}</small>` : ''}${u.bio ? `<small>${esc(u.bio)}</small>` : ''}</span>` +
       `${on ? '<span class="onl">접속 중</span>' : ''}</button></li>`;
   }).join('') || '<li class="hint">아직 친구가 없습니다. 주소를 알려 주고 가입하라고 해 보세요!</li>';
 }
@@ -671,6 +671,7 @@ function openCard(id) {
   $('card-name').textContent = u.nickname;
   $('card-uid').textContent = !mine && u.username ? '@' + u.username : ''; // 관리자에게만 아이디가 와요
   $('card-uid').hidden = !$('card-uid').textContent;
+  $('card-ko').textContent = u.ko || ''; $('card-ko').hidden = !u.ko; // 관리자가 정해 둔 한국어 이름
   $('card-bio').textContent = u.bio || (isOnline(id) ? '접속 중' : '');
   $('card-btns').innerHTML = mine
     ? `<button class="primary" data-act="edit">프로필 편집</button><button class="ghost" data-act="tl">내 타임라인</button><button class="ghost wide" data-act="logout">로그아웃</button>`
