@@ -460,12 +460,12 @@ io.on('connection', socket => {
   socket.emit('unread', unreadMap(uid));
   broadcastOnline();
 
-  // 메시지 도배 방지: 3초에 6개
+  // 메시지 도배 방지: 5초에 20개까지 (빠르게 여러 줄 치는 건 괜찮고, 매크로 같은 도배만 막아요)
   let sent = [];
   const limited = () => {
     const now = Date.now();
-    sent = sent.filter(t => now - t < 3000);
-    if (sent.length >= 6) return true;
+    sent = sent.filter(t => now - t < 5000);
+    if (sent.length >= 20) return true;
     sent.push(now);
     return false;
   };
@@ -486,7 +486,7 @@ io.on('connection', socket => {
     const text = String(payload?.text ?? '').trim().slice(0, 2000);
     const ch = q.channelById.get(Number(payload?.channelId));
     if (!text || !access(user(), ch).write) return cb(ack)({ error: '이 대화방에는 메시지를 보낼 수 없습니다.' });
-    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 잠시 후 다시 시도해 주세요.' });
+    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 몇 초 뒤에 다시 보내 주세요. (쓴 글은 지워지지 않았습니다)' });
     post(ch, uid, 'text', text);
     cb(ack)({ ok: true });
   });
@@ -495,7 +495,7 @@ io.on('connection', socket => {
     const id = String(payload?.sticker ?? '');
     const ch = q.channelById.get(Number(payload?.channelId));
     if (!STICKERS.has(id) || !access(user(), ch).write) return cb(ack)({ error: '이모티콘을 보낼 수 없습니다.' });
-    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 잠시 후 다시 시도해 주세요.' });
+    if (limited()) return cb(ack)({ error: '너무 빨리 보내고 있습니다. 몇 초 뒤에 다시 보내 주세요. (쓴 글은 지워지지 않았습니다)' });
     post(ch, uid, 'sticker', id);
     cb(ack)({ ok: true });
   });

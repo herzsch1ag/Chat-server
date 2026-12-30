@@ -87,14 +87,20 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
     target.emit('feed', payload);
   }
 
-  // 글쓰기 횟수 제한: 10분에 15개
-  const recent = new Map();
-  const limited = uid => {
-    const now = Date.now();
-    const a = (recent.get(uid) || []).filter(t => now - t < 10 * 60e3);
-    a.push(now); recent.set(uid, a);
-    return a.length > 15;
+  // 도배 방지 (글과 댓글은 따로 세요)
+  // 글: 10분에 15개 / 댓글: 1분에 30개 — 막힌 동안 시도한 건 세지 않아서, 잠깐 기다리면 바로 풀려요
+  const makeLimit = (windowMs, max) => {
+    const recent = new Map();
+    return uid => {
+      const now = Date.now();
+      const a = (recent.get(uid) || []).filter(t => now - t < windowMs);
+      if (a.length >= max) { recent.set(uid, a); return true; }
+      a.push(now); recent.set(uid, a);
+      return false;
+    };
   };
+  const limited = makeLimit(10 * 60e3, 15);
+  const commentLimited = makeLimit(60e3, 30);
 
   app.get('/api/posts', requireUser, (req, res) => {
     const uid = req.user.id;
@@ -173,7 +179,7 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
     if (!canSee(uid, id)) return res.status(404).json({ error: '볼 수 없는 글입니다.' });
     if (sticker != null && !STICKERS.has(sticker)) return res.status(400).json({ error: '이모티콘을 보낼 수 없습니다.' });
     if (!text) return res.status(400).json({ error: '댓글을 입력해 주세요.' });
-    if (limited(uid)) return res.status(429).json({ error: '너무 빨리 쓰고 있습니다. 잠시 후 다시 시도해 주세요.' });
+    if (commentLimited(uid)) return res.status(429).json({ error: '댓글을 너무 빨리 달고 있습니다. 1분 정도 뒤에 다시 달아 주세요.' });
     q.addComment.run(id, uid, text, sticker != null ? 'sticker' : 'text', Date.now());
     notify(q.raw.get(id), { postId: id, kind: 'changed' });
     res.json({ post: shape(q.one.get(uid, uid, uid, id), uid) });
