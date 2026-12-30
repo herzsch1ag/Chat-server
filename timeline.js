@@ -6,7 +6,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 
-module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmin, DATA_DIR }) {
+module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmin, DATA_DIR, STICKERS = new Set() }) {
   const IMG_DIR = path.join(DATA_DIR, 'posts');
   fs.mkdirSync(IMG_DIR, { recursive: true });
   db.exec(`
@@ -38,6 +38,9 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
   );
   CREATE INDEX IF NOT EXISTS idx_comments_post ON post_comments(post_id, id);
   `);
+  // 댓글 종류: text(글) / sticker(이모티콘, text 에 이모티콘 id)
+  if (!db.prepare('PRAGMA table_info(post_comments)').all().some(c => c.name === 'kind'))
+    db.exec("ALTER TABLE post_comments ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
 
   // 이 사람(?)이 볼 수 있는 글인지
   const VISIBLE = `(p.user_id = ? OR p.visibility = 'all'
@@ -57,8 +60,8 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
     hasLike: db.prepare('SELECT 1 FROM post_likes WHERE post_id = ? AND user_id = ?'),
     like: db.prepare('INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)'),
     unlike: db.prepare('DELETE FROM post_likes WHERE post_id = ? AND user_id = ?'),
-    comments: db.prepare('SELECT id, user_id, text, ts FROM post_comments WHERE post_id = ? ORDER BY id'),
-    addComment: db.prepare('INSERT INTO post_comments (post_id, user_id, text, ts) VALUES (?, ?, ?, ?)'),
+    comments: db.prepare('SELECT id, user_id, text, kind, ts FROM post_comments WHERE post_id = ? ORDER BY id'),
+    addComment: db.prepare('INSERT INTO post_comments (post_id, user_id, text, kind, ts) VALUES (?, ?, ?, ?, ?)'),
     comment: db.prepare('SELECT * FROM post_comments WHERE id = ?'),
     delComment: db.prepare('DELETE FROM post_comments WHERE id = ?'),
     userExists: db.prepare('SELECT 1 FROM users WHERE id = ?'),
@@ -165,11 +168,13 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
 
   app.post('/api/posts/:id/comments', json, requireUser, (req, res) => {
     const uid = req.user.id, id = Number(req.params.id);
-    const text = String(req.body?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const sticker = req.body?.sticker != null ? String(req.body.sticker) : null;
+    const text = sticker ?? String(req.body?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!canSee(uid, id)) return res.status(404).json({ error: '볼 수 없는 글입니다.' });
+    if (sticker != null && !STICKERS.has(sticker)) return res.status(400).json({ error: '이모티콘을 보낼 수 없습니다.' });
     if (!text) return res.status(400).json({ error: '댓글을 입력해 주세요.' });
     if (limited(uid)) return res.status(429).json({ error: '너무 빨리 쓰고 있습니다. 잠시 후 다시 시도해 주세요.' });
-    q.addComment.run(id, uid, text, Date.now());
+    q.addComment.run(id, uid, text, sticker != null ? 'sticker' : 'text', Date.now());
     notify(q.raw.get(id), { postId: id, kind: 'changed' });
     res.json({ post: shape(q.one.get(uid, uid, uid, id), uid) });
   });

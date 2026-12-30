@@ -622,7 +622,7 @@ io.on('connection', socket => {
   });
 });
 
-require('./timeline')({ app, io, db, json, requireUser, isAdmin, DATA_DIR });
+require('./timeline')({ app, io, db, json, requireUser, isAdmin, DATA_DIR, STICKERS });
 
 server.listen(PORT, () => {
   console.log(`채팅 서버 실행 중: http://localhost:${PORT}`);

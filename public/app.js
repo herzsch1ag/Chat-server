@@ -805,7 +805,7 @@ $('photo').addEventListener('click', () => $('photo').close()); // 아무 데나
 $('photo').addEventListener('close', () => { $('photo-img').removeAttribute('src'); });
 
 window.App = {
-  get me() { return me; }, get users() { return users; },
+  get me() { return me; }, get users() { return users; }, get stickers() { return stickers; },
   $, esc, avatar, nick, api, toJpeg, openPicker, othersSorted, openCard, openDM, openProfile, setView,
 };
 

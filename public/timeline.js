@@ -105,10 +105,35 @@ function postHTML(p) {
   ${p.comments.length ? `<ul class="p-comments">${p.comments.map(c => {
     const cd = c.user_id === me.id || mine || me.isAdmin;
     return `<li><button class="avbtn" data-user="${c.user_id}" aria-label="${esc(A.nick(c.user_id))} 프로필">${A.avatar(c.user_id, 'cav')}</button>` +
-      `<div class="c-body"><b>${esc(A.nick(c.user_id))}</b> ${esc(c.text)}<span class="c-meta">${esc(ago(c.ts))}${cd ? ` · <button class="c-del" data-cdel="${c.id}">삭제</button>` : ''}</span></div></li>`;
+      `<div class="c-body${c.kind === 'sticker' ? ' c-stk' : ''}"><b>${esc(A.nick(c.user_id))}</b> ${commentBody(c)}<span class="c-meta">${esc(ago(c.ts))}${cd ? ` · <button class="c-del" data-cdel="${c.id}">삭제</button>` : ''}</span></div></li>`;
   }).join('')}</ul>` : ''}
-  <form class="p-cform" data-cform="${p.id}"><input maxlength="300" placeholder="댓글 달기" aria-label="댓글"><button class="primary small">등록</button></form>
+  <form class="p-cform" data-cform="${p.id}">${A.stickers.length ? `<button type="button" class="c-stkbtn" data-cstk="${p.id}" aria-label="이모티콘" aria-expanded="false">${SMILE}</button>` : ''}<input maxlength="300" placeholder="댓글 달기" aria-label="댓글"><button class="primary small">등록</button></form>
+  <div class="c-stkpanel" data-cstkpanel="${p.id}" hidden></div>
 </article>`;
+}
+
+// 댓글 내용: 글 또는 이모티콘 그림
+function commentBody(c) {
+  if (c.kind !== 'sticker') return esc(c.text);
+  const st = A.stickers.find(s => s.id === c.text);
+  return st ? `<img class="c-stkimg" src="/stickers/${encodeURIComponent(st.file)}" alt="이모티콘: ${esc(st.label)}" width="110" height="110" loading="lazy">` : '(이모티콘)';
+}
+const SMILE = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+// 댓글 이모티콘 고르는 창 (대화방과 같은 캐릭터 탭, 마지막 탭도 같이 기억해요)
+function renderCStk(panel) {
+  const all = A.stickers, packs = [...new Set(all.map(s => s.pack || 'etc'))];
+  let pack = localStorage.getItem('stkPack'); if (!packs.includes(pack)) pack = packs[0];
+  const tabs = packs.length > 1 ? `<div class="stk-tabs">` + packs.map((pk, i) => {
+    const inPack = all.filter(s => (s.pack || 'etc') === pk), t = inPack.find(s => s.tab);
+    const img = t ? `<img class="face" src="/stickers/${encodeURIComponent(t.tab)}" alt="">` : `<img src="/stickers/${encodeURIComponent(inPack[0].file)}" alt="">`;
+    return `<button type="button" data-cpack="${esc(pk)}" class="${pk === pack ? 'on' : ''}" aria-label="캐릭터 ${i + 1}">${img}</button>`;
+  }).join('') + `</div>` : '';
+  panel.innerHTML = tabs + `<div class="stk-grid">` + all.filter(s => (s.pack || 'etc') === pack).map(s =>
+    `<button type="button" data-csend="${esc(s.id)}" title="${esc(s.label)}" aria-label="${esc(s.label)} 이모티콘 달기"><img src="/stickers/${encodeURIComponent(s.file)}" alt="" width="88" height="88" loading="lazy"></button>`).join('') + `</div>`;
+}
+function closeCStk() {
+  for (const pnl of $('feed').querySelectorAll('.c-stkpanel:not([hidden])')) pnl.hidden = true;
+  for (const b of $('feed').querySelectorAll('.c-stkbtn[aria-expanded="true"]')) b.setAttribute('aria-expanded', 'false');
 }
 
 function upsert(p, { top = false } = {}) {
@@ -196,6 +221,22 @@ $('tl-view').addEventListener('click', async e => {
   if (like) {
     like.disabled = true;
     try { upsert((await A.api(`/api/posts/${like.dataset.like}/like`, 'POST')).post); } catch (err) { alertIn(like, err); }
+    return;
+  }
+  const sb = t.closest('[data-cstk]');
+  if (sb) {
+    const pnl = $('feed').querySelector(`[data-cstkpanel="${sb.dataset.cstk}"]`), open = pnl.hidden;
+    closeCStk();
+    if (open) { renderCStk(pnl); pnl.hidden = false; sb.setAttribute('aria-expanded', 'true'); }
+    return;
+  }
+  const cp = t.closest('[data-cpack]');
+  if (cp) { localStorage.setItem('stkPack', cp.dataset.cpack); renderCStk(cp.closest('.c-stkpanel')); return; }
+  const cs = t.closest('[data-csend]');
+  if (cs) {
+    const pnl = cs.closest('.c-stkpanel'), postId = pnl.dataset.cstkpanel;
+    closeCStk();
+    try { upsert((await A.api(`/api/posts/${postId}/comments`, 'POST', { sticker: cs.dataset.csend })).post); } catch (err) { alertIn(pnl, err); }
     return;
   }
   const cf = t.closest('[data-cfocus]');

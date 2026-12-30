@@ -436,3 +436,11 @@ dialog.photo::backdrop{background:#000000f2}
 
 /* 관리자만: 한국어 이름이 없는 친구 표시 */
 .noko{margin-left:6px;padding:1px 6px;border-radius:6px;background:light-dark(#fff3e0,#3a2c17);color:light-dark(#b26a00,#f0b45c);font-size:11px;font-weight:700}
+
+/* 타임라인 댓글 이모티콘 */
+.c-stkbtn{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--mute);display:grid;place-items:center}
+.c-stkbtn:hover,.c-stkbtn[aria-expanded="true"]{background:var(--field);color:var(--green)}
+.c-stkpanel{margin-top:8px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)}
+.c-stkpanel .stk-grid{max-height:200px}
+.c-body.c-stk{background:none;padding:2px 0}
+.c-stkimg{display:block;width:110px;height:110px;object-fit:contain;margin-top:2px}
