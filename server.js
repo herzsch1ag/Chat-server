@@ -460,11 +460,13 @@ io.on('connection', socket => {
   socket.emit('unread', unreadMap(uid));
   broadcastOnline();
 
-  // 메시지 도배 방지: 5초에 20개까지 (빠르게 여러 줄 치는 건 괜찮고, 매크로 같은 도배만 막아요)
+  // 메시지 속도 제한: 관리자 요청으로 꺼 둠 (다시 켜려면 아래 숫자 20 을 쓰고 NO_LIMIT 을 false 로)
+  const NO_LIMIT = true;
   let sent = [];
   const limited = () => {
     const now = Date.now();
     sent = sent.filter(t => now - t < 5000);
+    if (NO_LIMIT) return false;
     if (sent.length >= 20) return true;
     sent.push(now);
     return false;

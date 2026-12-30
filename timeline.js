@@ -99,8 +99,10 @@ module.exports = function setupTimeline({ app, io, db, json, requireUser, isAdmi
       return false;
     };
   };
-  const limited = makeLimit(10 * 60e3, 15);
-  const commentLimited = makeLimit(60e3, 30);
+  // 관리자 요청으로 글·댓글 속도 제한은 꺼 둠 (다시 켜려면 아래 두 줄을 makeLimit(...) 으로)
+  const limited = () => false;      // 켜기: makeLimit(10 * 60e3, 15)
+  const commentLimited = () => false; // 켜기: makeLimit(60e3, 30)
+  void makeLimit;
 
   app.get('/api/posts', requireUser, (req, res) => {
     const uid = req.user.id;
