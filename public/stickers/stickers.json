@@ -14,5 +14,7 @@
   {"id": "gaeutgyeo", "label": "개웃겨ㅋㅋ", "file": "gaeutgyeo.png", "pack": "d", "tab": "tab-d.png"},
   {"id": "gwiyeowo", "label": "귀여워", "file": "gwiyeowo.png", "pack": "d"},
   {"id": "gaechu", "label": "개추", "file": "gaechu.png", "pack": "d"},
-  {"id": "rieulkk", "label": "ㄹㅇㅋㅋ", "file": "rieulkk.png", "pack": "d"}
+  {"id": "rieulkk", "label": "ㄹㅇㅋㅋ", "file": "rieulkk.png", "pack": "d"},
+  {"id": "baegopa", "label": "배고파", "file": "baegopa.png", "pack": "e"},
+  {"id": "bap", "label": "밥!", "file": "bap.png", "pack": "e", "tab": "tab-e.png"}
 ]
