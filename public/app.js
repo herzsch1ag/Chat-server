@@ -191,7 +191,7 @@ function startChat(user) {
   $('signup-set').hidden = true; // 관리자는 서버에서 설정을 받으면 보여요
   renderMe();
   socket = io();
-  socket.on('connect', () => { banner(''); if (cur) join(cur); });
+  socket.on('connect', () => { banner(''); if (cur) join(cur); checkBuild(); });
   socket.on('kicked', k => { kickedNote = `관리자(${k.by})가 계정을 강퇴했습니다.`; });
   socket.on('disconnect', reason => {
     if (kickedNote) { const n = kickedNote; kickedNote = ''; return $('logout').onclick().then(() => { $('autherr').textContent = n; }); }
@@ -803,6 +803,19 @@ document.addEventListener('click', e => {
 });
 $('photo').addEventListener('click', () => $('photo').close()); // 아무 데나 누르면 닫혀요
 $('photo').addEventListener('close', () => { $('photo-img').removeAttribute('src'); });
+
+// 새 버전이 배포되면 자동으로 새로고침 (쓰던 글이 있으면 안내만)
+const MY_BUILD = document.querySelector('meta[name="linc-build"]')?.content;
+function checkBuild() {
+  if (!MY_BUILD) return;
+  fetch('/api/build', { cache: 'no-store' }).then(r => r.json()).then(({ build }) => {
+    if (!build || build === MY_BUILD) return;
+    const typing = [...document.querySelectorAll('#app textarea, #app input[type=text], #app input:not([type])')].some(el => el.offsetParent && el.value.trim());
+    if (typing) banner('새 버전이 나왔습니다. 쓰던 글을 보낸 뒤 새로고침해 주세요.');
+    else location.reload();
+  }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuild(); });
 
 window.App = {
   get me() { return me; }, get users() { return users; }, get stickers() { return stickers; },

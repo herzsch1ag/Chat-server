@@ -245,7 +245,19 @@ setInterval(() => attempts.clear(), 60 * 60e3).unref();
 const app = express();
 app.set('trust proxy', 1); // Render, Railway 같은 호스팅의 HTTPS 프록시 뒤에서 동작
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
-app.use(express.static(path.join(__dirname, 'public')));
+// 화면 파일 버전: 바뀌면 휴대폰에 저장된 옛 화면 대신 새 화면을 받아요
+const PUB = path.join(__dirname, 'public');
+const BUILD = crypto.createHash('sha1').update(['app.js', 'timeline.js', 'style.css', 'index.html', 'stickers/stickers.json']
+  .map(f => { try { return fs.readFileSync(path.join(PUB, f)); } catch { return ''; } }).join('|')).digest('hex').slice(0, 10);
+const INDEX = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
+  .replace(/(href="\/style\.css|src="\/app\.js|src="\/timeline\.js)"/g, `$1?v=${BUILD}"`)
+  .replace('<head>', `<head>\n<meta name="linc-build" content="${BUILD}">`);
+const sendIndex = (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.type('html').send(INDEX); };
+app.get(['/', '/index.html'], sendIndex);
+app.use(express.static(PUB, {
+  setHeaders(res, file) { if (/\.(js|css|json|html)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); },
+}));
+app.get('/api/build', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json({ build: BUILD }); });
 app.use('/avatars', express.static(AVATAR_DIR, { maxAge: '30d', immutable: true, fallthrough: false }));
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
