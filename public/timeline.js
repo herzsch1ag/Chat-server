@@ -102,7 +102,8 @@ function postHTML(p) {
     <button class="p-like${p.liked ? ' on' : ''}" data-like="${p.id}" aria-pressed="${p.liked}">${HEART}<span>좋아요${p.likes ? ' ' + p.likes : ''}</span></button>
     <button class="p-cbtn" data-cfocus="${p.id}">${BUBBLE}<span>댓글${p.comments.length ? ' ' + p.comments.length : ''}</span></button>
   </div>
-  ${p.comments.length ? `<ul class="p-comments">${p.comments.map(c => {
+  ${p.comments.length > PREVIEW ? `<button type="button" class="c-more" data-cmore="${p.id}">${openComments.has(p.id) ? '댓글 접기' : `이전 댓글 ${p.comments.length - PREVIEW}개 더 보기`}</button>` : ''}
+  ${p.comments.length ? `<ul class="p-comments">${(openComments.has(p.id) ? p.comments : p.comments.slice(-PREVIEW)).map(c => {
     const cd = c.user_id === me.id || mine || me.isAdmin;
     return `<li><button class="avbtn" data-user="${c.user_id}" aria-label="${esc(A.nick(c.user_id))} 프로필">${A.avatar(c.user_id, 'cav')}</button>` +
       `<div class="c-body${c.kind === 'sticker' ? ' c-stk' : ''}"><b>${esc(A.nick(c.user_id))}</b> ${commentBody(c)}<span class="c-meta">${esc(ago(c.ts))}${cd ? ` · <button class="c-del" data-cdel="${c.id}">삭제</button>` : ''}</span></div></li>`;
@@ -112,6 +113,9 @@ function postHTML(p) {
 </article>`;
 }
 
+// 댓글 접기: 평소에는 최근 댓글 4개만, '더 보기'를 누른 글만 전부 보여요
+const PREVIEW = 4;
+const openComments = new Set();
 // 댓글 내용: 글 또는 이모티콘 그림
 function commentBody(c) {
   if (c.kind !== 'sticker') return esc(c.text);
@@ -221,6 +225,13 @@ $('tl-view').addEventListener('click', async e => {
   if (like) {
     like.disabled = true;
     try { upsert((await A.api(`/api/posts/${like.dataset.like}/like`, 'POST')).post); } catch (err) { alertIn(like, err); }
+    return;
+  }
+  const cm = t.closest('[data-cmore]');
+  if (cm) {
+    const id = Number(cm.dataset.cmore), p = posts.find(x => x.id === id);
+    if (openComments.has(id)) openComments.delete(id); else openComments.add(id);
+    if (p) upsert(p);
     return;
   }
   const sb = t.closest('[data-cstk]');
