@@ -245,6 +245,7 @@ function startChat(user) {
   socket.on('online', list => { online = list; renderSide(); renderHeader(); });
   socket.on('ping', p => {
     if (!lastOf[p.channelId] || lastOf[p.channelId].id < p.id) lastOf[p.channelId] = { id: p.id, text: p.text, ts: p.ts };
+    if (p.userId !== me.id) alertNew(p);
     if (p.userId === me.id || (p.channelId === cur && roomVisible())) return renderSide();
     unread[p.channelId] = (unread[p.channelId] || 0) + 1;
     renderSide();
@@ -816,6 +817,45 @@ function checkBuild() {
   }).catch(() => {});
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBuild(); });
+
+// ---------- 새 메시지 알림음 '뾱!' ----------
+let soundOn = localStorage.getItem('sound') !== 'off';
+let actx = null, lastPop = 0, hiddenNew = 0;
+// 브라우저는 화면을 한 번 누른 뒤에야 소리를 낼 수 있어서, 첫 터치 때 준비해 둡니다
+const unlockAudio = () => {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch {}
+};
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+function pop() {
+  if (!actx || actx.state !== 'running') return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(520, t);
+  o.frequency.exponentialRampToValueAtTime(1500, t + 0.07);   // 아래에서 위로 '뾱'
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.35, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.16);
+}
+function alertNew(p) {
+  const now = Date.now();
+  if (soundOn && now - lastPop > 1200) { lastPop = now; pop(); } // 한꺼번에 와도 1.2초에 한 번만
+  if (document.hidden) {
+    hiddenNew++; document.title = `(${hiddenNew}) LINC`;
+    if (soundOn && 'Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(nick(p.userId), { body: p.text, icon: '/icon-180.png', tag: 'ch' + p.channelId }); } catch {}
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && hiddenNew) { hiddenNew = 0; if (view === 'chat') updateTitle(); else document.title = 'LINC'; }
+});
+function renderSound() { const b = $('sound-btn'); b.textContent = soundOn ? '알림음 켜짐' : '알림음 꺼짐'; b.setAttribute('aria-pressed', soundOn); }
+$('sound-btn').onclick = () => {
+  soundOn = !soundOn; localStorage.setItem('sound', soundOn ? 'on' : 'off'); renderSound();
+  if (soundOn) { unlockAudio(); setTimeout(pop, 30); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); }
+};
+renderSound();
 
 window.App = {
   get me() { return me; }, get users() { return users; }, get stickers() { return stickers; },

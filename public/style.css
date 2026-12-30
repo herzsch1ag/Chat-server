@@ -448,3 +448,7 @@ dialog.photo::backdrop{background:#000000f2}
 /* 댓글 더 보기 / 접기 */
 .c-more{display:block;margin:8px 0 -2px;padding:4px 0;border:0;background:none;color:var(--mute);font-size:13px;font-weight:700}
 .c-more:hover{color:var(--ink)}
+
+/* 알림음 버튼 */
+.pane-btns{display:flex;gap:6px}
+#sound-btn[aria-pressed="true"]{color:var(--green)}
