@@ -856,6 +856,17 @@ $('sound-btn').onclick = () => {
   if (soundOn) { unlockAudio(); setTimeout(pop, 30); if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); }
 };
 renderSound();
+// 컴퓨터 알림 허용 묻기: 알림음은 처음부터 켜져 있어서, 따로 '켜기' 버튼을 보여 줍니다 (마우스 쓰는 컴퓨터에서만)
+function renderNotiAsk() {
+  $('noti-ask').hidden = !('Notification' in window) || Notification.permission !== 'default' || !matchMedia('(pointer: fine)').matches || localStorage.getItem('notiAsk') === 'no';
+}
+$('noti-yes').onclick = async () => {
+  try { await Notification.requestPermission(); } catch {}
+  if (Notification.permission === 'granted') { try { new Notification('LINC', { body: '이제 새 메시지가 오면 여기에 알려 드립니다.', icon: '/icon-180.png' }); } catch {} }
+  renderNotiAsk();
+};
+$('noti-no').onclick = () => { localStorage.setItem('notiAsk', 'no'); renderNotiAsk(); };
+renderNotiAsk();
 
 window.App = {
   get me() { return me; }, get users() { return users; }, get stickers() { return stickers; },
